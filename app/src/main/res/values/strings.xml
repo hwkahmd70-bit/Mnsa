@@ -1,0 +1,32 @@
+<resources>
+    <string name="app_name">منصة الاختبارات السورية</string>
+    <string name="auth_title">منصة الاختبارات السورية</string>
+    <string name="auth_subtitle">بوابتك التفاعلية للتفوق في الصف التاسع والبكالوريا العلمي والأدبي مع اختبارات مؤقتة وبنك أسئلة وإحصائيات دقيقة.</string>
+    <string name="sign_in_google">تسجيل الدخول بحساب Google</string>
+    <string name="sign_out">تسجيل الخروج</string>
+    <string name="nav_home">الرئيسية</string>
+    <string name="nav_exams">الاختبارات</string>
+    <string name="nav_bank">بنك الأسئلة</string>
+    <string name="nav_stats">الإحصائيات</string>
+    <string name="nav_admin">الإدارة</string>
+    <string name="track_grade_9">الصف التاسع</string>
+    <string name="track_bac_sci">البكالوريا العلمي</string>
+    <string name="track_bac_lit">البكالوريا الأدبي</string>
+    <string name="hero_badge">المنهج السوري الرسمي</string>
+    <string name="hero_cta">ابدأ اختباراً الآن</string>
+    <string name="stat_exams">اختباراً</string>
+    <string name="stat_accuracy">الدقة</string>
+    <string name="stat_best">الأفضل</string>
+    <string name="stat_streak">أيام متتالية</string>
+    <string name="empty_catalog_title">لا يوجد محتوى منشور بعد</string>
+    <string name="empty_catalog_student">سيتم نشر المواد والاختبارات قريباً من قبل الإدارة. تفقد المنصة لاحقاً.</string>
+    <string name="empty_catalog_admin">ابدأ بتهيئة المنهج السوري الأساسي (التاسع والعلمي والأدبي) بنقرة واحدة لإتاحة المواد والاختبارات للطلاب.</string>
+    <string name="seed_curriculum_btn">تهيئة المنهج السوري الأساسي</string>
+    <string name="retry">إعادة المحاولة</string>
+    <string name="cd_app_illustration">شعار منصة الاختبارات السورية</string>
+    <string name="cd_hero_banner">خلفية زخرفية دمشقية</string>
+    <string name="cd_empty_study">لا توجد عناصر حالياً</string>
+    <string name="cd_sign_out">تسجيل الخروج من الحساب</string>
+    <string name="cd_bookmark">حفظ السؤال في المفضلة</string>
+    <string name="cd_back">رجوع</string>
+</resources>

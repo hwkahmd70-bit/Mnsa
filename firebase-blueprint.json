@@ -1,0 +1,147 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private student profile and aggregated performance metrics stored under /users/{userId}.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID matching document ID." },
+        "displayName": { "type": "string", "description": "Student display name (1-80 chars)." },
+        "email": { "type": "string", "description": "Student email address (optional, <= 120 chars)." },
+        "selectedTrack": { "type": "string", "enum": ["grade_9", "bac_sci", "bac_lit"], "description": "Active Syrian curriculum track." },
+        "totalExamsTaken": { "type": "integer", "description": "Total completed exams count." },
+        "totalCorrect": { "type": "integer", "description": "Cumulative correctly answered questions." },
+        "totalAnswered": { "type": "integer", "description": "Cumulative answered questions." },
+        "bestScorePercent": { "type": "integer", "description": "Highest percentage score achieved (0-100)." },
+        "streakDays": { "type": "integer", "description": "Current study streak in days." },
+        "lastExamAt": { "type": "string", "format": "date-time", "description": "Optional server timestamp of last exam attempt." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Immutable server creation timestamp (FieldValue.serverTimestamp())." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server update timestamp (FieldValue.serverTimestamp())." }
+      },
+      "required": ["userId", "displayName", "selectedTrack", "totalExamsTaken", "totalCorrect", "totalAnswered", "bestScorePercent", "streakDays", "createdAt", "updatedAt"]
+    },
+    "ExamAttempt": {
+      "title": "ExamAttempt",
+      "description": "Immutable completed exam attempt record owned by the student.",
+      "type": "object",
+      "properties": {
+        "examId": { "type": "string", "description": "Identifier of the attempted exam or practice session." },
+        "examTitle": { "type": "string", "description": "Display title of the exam." },
+        "subjectId": { "type": "string", "description": "Related subject identifier." },
+        "subjectName": { "type": "string", "description": "Related subject Arabic name." },
+        "track": { "type": "string", "enum": ["grade_9", "bac_sci", "bac_lit"] },
+        "score": { "type": "integer", "description": "Count of correct answers." },
+        "totalQuestions": { "type": "integer", "description": "Total questions in this attempt (1-200)." },
+        "scorePercent": { "type": "integer", "description": "Computed integer percentage (0-100)." },
+        "durationSeconds": { "type": "integer", "description": "Elapsed seconds to complete the attempt." },
+        "mode": { "type": "string", "enum": ["timed", "practice"] },
+        "wrongQuestionIds": { "type": "array", "description": "Bounded list of incorrectly answered question IDs (<= 200)." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Immutable server timestamp (FieldValue.serverTimestamp())." }
+      },
+      "required": ["examId", "examTitle", "subjectId", "subjectName", "track", "score", "totalQuestions", "scorePercent", "durationSeconds", "mode", "wrongQuestionIds", "createdAt"]
+    },
+    "Bookmark": {
+      "title": "Bookmark",
+      "description": "Student bookmark referencing a question from the question bank.",
+      "type": "object",
+      "properties": {
+        "questionId": { "type": "string", "description": "Referenced question document ID." },
+        "subjectId": { "type": "string" },
+        "subjectName": { "type": "string" },
+        "track": { "type": "string", "enum": ["grade_9", "bac_sci", "bac_lit"] },
+        "questionText": { "type": "string", "description": "Preview snapshot of the question text." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." }
+      },
+      "required": ["questionId", "subjectId", "subjectName", "track", "questionText", "createdAt"]
+    },
+    "Subject": {
+      "title": "Subject",
+      "description": "Syrian curriculum subject catalog entry managed by admins.",
+      "type": "object",
+      "properties": {
+        "nameAr": { "type": "string" },
+        "track": { "type": "string", "enum": ["grade_9", "bac_sci", "bac_lit"] },
+        "iconKey": { "type": "string" },
+        "colorHex": { "type": "string" },
+        "questionCount": { "type": "integer" },
+        "examCount": { "type": "integer" },
+        "orderIndex": { "type": "integer" },
+        "published": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["nameAr", "track", "iconKey", "colorHex", "questionCount", "examCount", "orderIndex", "published", "createdAt", "updatedAt"]
+    },
+    "Exam": {
+      "title": "Exam",
+      "description": "Timed exam definition for a Syrian track and subject.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "track": { "type": "string", "enum": ["grade_9", "bac_sci", "bac_lit"] },
+        "subjectId": { "type": "string" },
+        "subjectName": { "type": "string" },
+        "durationMinutes": { "type": "integer" },
+        "questionCount": { "type": "integer" },
+        "difficulty": { "type": "string", "enum": ["easy", "medium", "hard"] },
+        "yearLabel": { "type": "string" },
+        "published": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "description", "track", "subjectId", "subjectName", "durationMinutes", "questionCount", "difficulty", "yearLabel", "published", "createdAt", "updatedAt"]
+    },
+    "Question": {
+      "title": "Question",
+      "description": "Multiple-choice question in the question bank and exams.",
+      "type": "object",
+      "properties": {
+        "track": { "type": "string", "enum": ["grade_9", "bac_sci", "bac_lit"] },
+        "subjectId": { "type": "string" },
+        "subjectName": { "type": "string" },
+        "examId": { "type": "string" },
+        "text": { "type": "string" },
+        "options": { "type": "array", "description": "2 to 6 answer choice strings." },
+        "correctIndex": { "type": "integer" },
+        "explanation": { "type": "string" },
+        "difficulty": { "type": "string", "enum": ["easy", "medium", "hard"] },
+        "topicTag": { "type": "string" },
+        "published": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["track", "subjectId", "subjectName", "examId", "text", "options", "correctIndex", "explanation", "difficulty", "topicTag", "published", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Student profile and aggregate statistics (PII isolated to owner or admin)."
+    },
+    "/users/{userId}/attempts/{attemptId}": {
+      "schema": { "$ref": "#/entities/ExamAttempt" },
+      "description": "Student's immutable completed exam attempts."
+    },
+    "/users/{userId}/bookmarks/{questionId}": {
+      "schema": { "$ref": "#/entities/Bookmark" },
+      "description": "Student's bookmarked questions."
+    },
+    "/admins/{userId}": {
+      "schema": "AdminMarker",
+      "description": "Server-managed admin UID registry."
+    },
+    "/subjects/{subjectId}": {
+      "schema": { "$ref": "#/entities/Subject" },
+      "description": "Curriculum subjects (published visible to signed-in users; full CRUD by admins)."
+    },
+    "/exams/{examId}": {
+      "schema": { "$ref": "#/entities/Exam" },
+      "description": "Timed exams catalog (published visible to signed-in users; full CRUD by admins)."
+    },
+    "/questions/{questionId}": {
+      "schema": { "$ref": "#/entities/Question" },
+      "description": "Question bank entries (published visible to signed-in users; full CRUD by admins)."
+    }
+  }
+}

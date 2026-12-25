@@ -1,0 +1,6 @@
+{
+  "name": "منصة الاختبارات السورية",
+  "description": "منصة تعليمية تفاعلية متكاملة لطلاب الصف التاسع والبكالوريا العلمي والأدبي في سوريا مع اختبارات مؤقتة، بنك أسئلة، إحصائيات أداء، ولوحة إدارة.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
