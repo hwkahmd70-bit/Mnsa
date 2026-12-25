@@ -13,6 +13,8 @@ jobs:
         with:
           java-version: '21'
           distribution: 'temurin'
+      - name: Create Debug Keystore
+        run: keytool -genkey -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
       - name: Accept Android SDK Licenses
         run: yes | sdkmanager --licenses || true
       - name: Setup Gradle
@@ -26,5 +28,4 @@ jobs:
         with:
           name: app-debug
           path: "**/build/outputs/apk/debug/*.apk"
-
           
