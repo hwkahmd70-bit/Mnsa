@@ -256,7 +256,7 @@ class ExamsViewModel(
 
     fun goToQuestion(index: Int) {
         _activeSession.update { session ->
-            if (session == null) null
+            if (session == null || session.questions.isEmpty()) session
             else session.copy(currentIndex = index.coerceIn(0, session.questions.lastIndex))
         }
     }

@@ -56,7 +56,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.credentials.CredentialManager
 import coil.compose.AsyncImage
 import com.example.R
 
@@ -66,21 +65,30 @@ fun AuthScreen(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val credentialManager = remember(context) { CredentialManager.create(context) }
+    val credentialManager = remember(context) { safeCreateCredentialManager(context) }
 
     var isLoading by remember { mutableStateOf(false) }
-    var isCheckingSession by remember { mutableStateOf(true) }
+    var isCheckingSession by remember { mutableStateOf(credentialManager != null) }
+    var manualClickStarted by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(credentialManager) {
+        if (credentialManager == null) {
+            isCheckingSession = false
+            return@LaunchedEffect
+        }
         attemptAutoSignIn(
             context = context,
             credentialManager = credentialManager,
             onAuthSuccess = {
                 isCheckingSession = false
-                onAuthSuccess()
+                if (!manualClickStarted) {
+                    onAuthSuccess()
+                }
             },
-            onUnauthenticated = { isCheckingSession = false },
+            onUnauthenticated = {
+                isCheckingSession = false
+            },
             scope = scope,
         )
     }
@@ -232,6 +240,8 @@ fun AuthScreen(
 
                     Button(
                         onClick = {
+                            manualClickStarted = true
+                            isCheckingSession = false
                             errorMessage = null
                             isLoading = true
                             onGoogleSignInClicked(
@@ -262,7 +272,7 @@ fun AuthScreen(
                             .height(56.dp)
                             .testTag("google_sign_in_button"),
                     ) {
-                        if (isLoading || isCheckingSession) {
+                        if (isLoading) {
                             CircularProgressIndicator(
                                 modifier = Modifier.size(22.dp),
                                 color = MaterialTheme.colorScheme.onPrimary,
@@ -270,8 +280,20 @@ fun AuthScreen(
                             )
                             Spacer(Modifier.width(10.dp))
                             Text(
-                                text = if (isCheckingSession) "جارٍ التحقق من الجلسة..." else "جارٍ تسجيل الدخول...",
+                                text = "جارٍ تسجيل الدخول...",
                                 style = MaterialTheme.typography.labelLarge,
+                            )
+                        } else if (isCheckingSession) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(20.dp),
+                                color = MaterialTheme.colorScheme.onPrimary,
+                                strokeWidth = 2.dp,
+                            )
+                            Spacer(Modifier.width(10.dp))
+                            Text(
+                                text = stringResource(R.string.sign_in_google),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
                             )
                         } else {
                             Icon(

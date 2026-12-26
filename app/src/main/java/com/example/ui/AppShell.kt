@@ -1,18 +1,25 @@
 package com.example.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AdminPanelSettings
 import androidx.compose.material.icons.outlined.Analytics
+import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material.icons.outlined.Quiz
@@ -21,6 +28,7 @@ import androidx.compose.material.icons.rounded.Analytics
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material.icons.rounded.Quiz
+import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -30,20 +38,24 @@ import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.credentials.CredentialManager
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -51,8 +63,10 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.R
 import com.example.data.ExamsRepository
+import com.example.data.FirebaseBootstrap
 import com.example.ui.auth.AuthScreen
 import com.example.ui.auth.authStateFlow
+import com.example.ui.auth.safeCreateCredentialManager
 import com.example.ui.auth.signOutUser
 import com.example.ui.screens.AdminScreen
 import com.example.ui.screens.ExamResultScreen
@@ -61,10 +75,7 @@ import com.example.ui.screens.ExamsScreen
 import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.QuestionBankScreen
 import com.example.ui.screens.StatsScreen
-import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.auth.auth
-import com.google.firebase.firestore.FirebaseFirestore
 
 private data class NavDestination(
     val tab: AppTab,
@@ -74,7 +85,22 @@ private data class NavDestination(
 )
 
 @Composable
-fun AppShell(auth: FirebaseAuth = Firebase.auth) {
+fun AppShell(providedAuth: FirebaseAuth? = null) {
+    val context = LocalContext.current
+    var initAttempt by remember { mutableIntStateOf(0) }
+    val auth = remember(providedAuth, context, initAttempt) {
+        providedAuth ?: FirebaseBootstrap.safeGetAuth(context)
+    }
+
+    if (auth == null) {
+        StartupRecoveryScreen(
+            title = "تعذر الاتصال بخدمة المنصة",
+            message = "حدث خلل أثناء تهيئة خدمات Firebase على هذا الجهاز. تحقق من توفر خدمات Google Play واتصال الإنترنت ثم أعد المحاولة.",
+            onRetry = { initAttempt++ },
+        )
+        return
+    }
+
     val currentUser by auth.authStateFlow()
         .collectAsStateWithLifecycle(initialValue = auth.currentUser)
 
@@ -93,6 +119,68 @@ fun AppShell(auth: FirebaseAuth = Firebase.auth) {
 }
 
 @Composable
+private fun StartupRecoveryScreen(
+    title: String,
+    message: String,
+    onRetry: () -> Unit,
+) {
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        contentWindowInsets = WindowInsets.safeDrawing,
+    ) { innerPadding ->
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+                .padding(24.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Surface(
+                color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                shape = RoundedCornerShape(24.dp),
+                tonalElevation = 1.dp,
+                modifier = Modifier.widthIn(max = 460.dp),
+            ) {
+                Column(
+                    modifier = Modifier.padding(28.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.CloudOff,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.size(48.dp),
+                    )
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.headlineSmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        textAlign = TextAlign.Center,
+                    )
+                    Text(
+                        text = message,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Button(
+                        onClick = onRetry,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier
+                            .height(48.dp)
+                            .testTag("startup_retry_button"),
+                    ) {
+                        Text(stringResource(R.string.retry))
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun AuthenticatedAppContent(
     userId: String,
     displayName: String,
@@ -100,15 +188,25 @@ private fun AuthenticatedAppContent(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val credentialManager = remember(context) { CredentialManager.create(context) }
+    val credentialManager = remember(context) { safeCreateCredentialManager(context) }
+    var dbInitAttempt by remember { mutableIntStateOf(0) }
+    val firestore = remember(context, dbInitAttempt) { FirebaseBootstrap.safeGetFirestore(context) }
+
+    if (firestore == null) {
+        StartupRecoveryScreen(
+            title = "تعذر الاتصال بقاعدة البيانات",
+            message = "لم نتمكن من تهيئة قاعدة بيانات Firestore حالياً. يرجى إعادة المحاولة أو التحقق من إعدادات الاتصال.",
+            onRetry = { dbInitAttempt++ },
+        )
+        return
+    }
 
     val viewModel: ExamsViewModel = viewModel(
         key = userId,
         factory = viewModelFactory {
             initializer {
-                val app = checkNotNull(this[APPLICATION_KEY]) { "APPLICATION_KEY missing" }
-                val databaseId = app.getString(R.string.firestore_database_id)
-                val db = FirebaseFirestore.getInstance(databaseId)
+                val app = this[APPLICATION_KEY]
+                val db = app?.let { FirebaseBootstrap.safeGetFirestore(it) } ?: firestore
                 ExamsViewModel(
                     repository = ExamsRepository(db),
                     currentUserId = userId,
@@ -143,7 +241,6 @@ private fun AuthenticatedAppContent(
         }
     }
 
-    // Sub-screen back handling to Home tab
     if (activeSession == null && examResult == null && activeTab != AppTab.HOME) {
         BackHandler { viewModel.selectTab(AppTab.HOME) }
     }
@@ -271,7 +368,11 @@ private fun AuthenticatedAppContent(
                                 onOpenExamsTab = viewModel::openExamsForSubject,
                                 onSeedCurriculum = viewModel::seedCurriculum,
                                 onSignOut = {
-                                    signOutUser(credentialManager = credentialManager, scope = scope)
+                                    signOutUser(
+                                        context = context,
+                                        credentialManager = credentialManager,
+                                        scope = scope,
+                                    )
                                 },
                             )
                             AppTab.EXAMS -> ExamsScreen(

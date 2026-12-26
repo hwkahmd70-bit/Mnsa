@@ -1,7 +1,5 @@
 package com.example.data
 
-import com.google.firebase.Firebase
-import com.google.firebase.auth.auth
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
@@ -18,16 +16,16 @@ import java.util.UUID
 
 class ExamsRepository(private val db: FirebaseFirestore) {
 
-    private val auth get() = Firebase.auth
+    private val auth get() = FirebaseBootstrap.safeGetAuth()
 
     private fun requireUserId(): String {
-        val uid = auth.currentUser?.uid
+        val uid = auth?.currentUser?.uid
         check(!uid.isNullOrBlank()) { "يجب تسجيل الدخول بحساب Google أولاً." }
         return uid
     }
 
     fun isCurrentUserAdmin(): Boolean {
-        val user = auth.currentUser ?: return false
+        val user = auth?.currentUser ?: return false
         return user.isEmailVerified && user.email.equals(ADMIN_EMAIL, ignoreCase = true)
     }
 
@@ -41,7 +39,7 @@ class ExamsRepository(private val db: FirebaseFirestore) {
             .firstOrNull()
         if (fsError == null && error is CancellationException) throw error
         val exceptionToLog = fsError ?: (error as? Exception)
-        if (exceptionToLog != null && auth.currentUser?.uid == expectedUid) {
+        if (exceptionToLog != null && auth?.currentUser?.uid == expectedUid) {
             handleFirestoreError(exceptionToLog, operation, path)
         }
         throw error

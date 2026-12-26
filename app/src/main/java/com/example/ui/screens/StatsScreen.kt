@@ -114,6 +114,7 @@ fun StatsScreen(
                         Canvas(modifier = Modifier.fillMaxSize()) {
                             val strokeWidth = 12.dp.toPx()
                             val diameter = size.minDimension - strokeWidth
+                            if (diameter <= 0f) return@Canvas
                             val topLeft = Offset((size.width - diameter) / 2f, (size.height - diameter) / 2f)
                             drawArc(
                                 color = trackColor,
