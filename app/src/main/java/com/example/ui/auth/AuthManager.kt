@@ -13,6 +13,7 @@ import androidx.credentials.exceptions.GetCredentialException
 import androidx.credentials.exceptions.GetCredentialUnsupportedException
 import androidx.credentials.exceptions.NoCredentialException
 import com.example.data.FirebaseBootstrap
+import com.example.data.FirebaseInitResult
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
@@ -116,10 +117,11 @@ fun attemptAutoSignIn(
             onUnauthenticated()
         } catch (e: CancellationException) {
             throw e
-        } catch (_: GetCredentialException) {
+        } catch (e: GetCredentialException) {
+            Log.w(AUTH_TAG, "Silent auto sign-in credential error [${e.javaClass.simpleName}]: ${e.type} - ${e.errorMessage ?: e.message}")
             onUnauthenticated()
         } catch (e: Exception) {
-            Log.w(AUTH_TAG, "Silent auto sign-in skipped: ${e.message}")
+            Log.w(AUTH_TAG, "Silent auto sign-in skipped [${e.javaClass.simpleName}]: ${e.message}")
             onUnauthenticated()
         }
     }
@@ -133,9 +135,14 @@ fun onGoogleSignInClicked(
     scope: CoroutineScope,
     onAuthCancelled: () -> Unit = {},
 ) {
-    val auth = FirebaseBootstrap.safeGetAuth(context) ?: run {
-        onAuthError("تعذر تهيئة خدمة المصادقة السحابية. تحقق من إعدادات Google Play وأعد المحاولة.")
-        return
+    val authResult = FirebaseBootstrap.initAuth(context)
+    val auth = when (authResult) {
+        is FirebaseInitResult.Success -> authResult.value
+        is FirebaseInitResult.Failure -> {
+            Log.e(AUTH_TAG, "FirebaseAuth unavailable during sign-in:\n${authResult.formattedDetails()}")
+            onAuthError("${authResult.userHint} (${authResult.errorClass}: ${authResult.errorMessage})")
+            return
+        }
     }
     if (credentialManager == null) {
         onAuthError("خدمة تسجيل الدخول عبر Google غير مدعومة على هذا الجهاز.")
@@ -177,11 +184,16 @@ fun onGoogleSignInClicked(
         } catch (e: CancellationException) {
             throw e
         } catch (e: GetCredentialException) {
-            Log.e(AUTH_TAG, "Google Sign-In credential error", e)
-            onAuthError(e.errorMessage?.toString()?.takeIf { it.isNotBlank() } ?: "تعذر تسجيل الدخول عبر Google. حاول مجدداً.")
+            Log.e(AUTH_TAG, "Google Sign-In credential error [${e.javaClass.simpleName}]: type=${e.type}", e)
+            val detail = e.errorMessage?.toString()?.takeIf { it.isNotBlank() }
+                ?: e.message?.takeIf { it.isNotBlank() }
+            onAuthError(detail ?: "تعذر تسجيل الدخول عبر Google. حاول مجدداً.")
         } catch (e: Exception) {
-            Log.e(AUTH_TAG, "Google Sign-In failed", e)
-            onAuthError(e.localizedMessage ?: "فشل تسجيل الدخول. يرجى المحاولة مجدداً.")
+            Log.e(AUTH_TAG, "Google Sign-In failed [${e.javaClass.simpleName}]", e)
+            onAuthError(
+                e.localizedMessage?.takeIf { it.isNotBlank() }
+                    ?: "فشل تسجيل الدخول (${e.javaClass.simpleName}). يرجى المحاولة مجدداً."
+            )
         }
     }
 }

@@ -1,5 +1,10 @@
 package com.example.ui
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.util.Log
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -10,16 +15,21 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AdminPanelSettings
 import androidx.compose.material.icons.outlined.Analytics
 import androidx.compose.material.icons.outlined.CloudOff
+import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material.icons.outlined.Quiz
@@ -35,12 +45,14 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -52,9 +64,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -64,6 +79,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.R
 import com.example.data.ExamsRepository
 import com.example.data.FirebaseBootstrap
+import com.example.data.FirebaseInitResult
 import com.example.ui.auth.AuthScreen
 import com.example.ui.auth.authStateFlow
 import com.example.ui.auth.safeCreateCredentialManager
@@ -88,18 +104,28 @@ private data class NavDestination(
 fun AppShell(providedAuth: FirebaseAuth? = null) {
     val context = LocalContext.current
     var initAttempt by remember { mutableIntStateOf(0) }
-    val auth = remember(providedAuth, context, initAttempt) {
-        providedAuth ?: FirebaseBootstrap.safeGetAuth(context)
+    val authResult = remember(providedAuth, context, initAttempt) {
+        if (providedAuth != null) {
+            FirebaseInitResult.Success(providedAuth)
+        } else {
+            FirebaseBootstrap.initAuth(context)
+        }
     }
 
-    if (auth == null) {
+    if (authResult is FirebaseInitResult.Failure) {
+        val details = authResult.formattedDetails()
+        LaunchedEffect(initAttempt, details) {
+            Log.e("AppShell", "Firebase Auth startup failed:\n$details")
+        }
         StartupRecoveryScreen(
             title = "تعذر الاتصال بخدمة المنصة",
-            message = "حدث خلل أثناء تهيئة خدمات Firebase على هذا الجهاز. تحقق من توفر خدمات Google Play واتصال الإنترنت ثم أعد المحاولة.",
+            message = authResult.userHint,
+            technicalDetails = details,
             onRetry = { initAttempt++ },
         )
         return
     }
+    val auth = (authResult as FirebaseInitResult.Success).value
 
     val currentUser by auth.authStateFlow()
         .collectAsStateWithLifecycle(initialValue = auth.currentUser)
@@ -122,8 +148,11 @@ fun AppShell(providedAuth: FirebaseAuth? = null) {
 private fun StartupRecoveryScreen(
     title: String,
     message: String,
+    technicalDetails: String? = null,
     onRetry: () -> Unit,
 ) {
+    val context = LocalContext.current
+    val copiedLabel = stringResource(R.string.details_copied)
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets.safeDrawing,
@@ -139,7 +168,9 @@ private fun StartupRecoveryScreen(
                 color = MaterialTheme.colorScheme.surfaceContainerLowest,
                 shape = RoundedCornerShape(24.dp),
                 tonalElevation = 1.dp,
-                modifier = Modifier.widthIn(max = 460.dp),
+                modifier = Modifier
+                    .widthIn(max = 520.dp)
+                    .verticalScroll(rememberScrollState()),
             ) {
                 Column(
                     modifier = Modifier.padding(28.dp),
@@ -164,15 +195,75 @@ private fun StartupRecoveryScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center,
                     )
+                    if (!technicalDetails.isNullOrBlank()) {
+                        Surface(
+                            color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.45f),
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("startup_error_details"),
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(14.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.startup_technical_details),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.onErrorContainer,
+                                )
+                                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                                    SelectionContainer {
+                                        Text(
+                                            text = technicalDetails,
+                                            style = MaterialTheme.typography.bodySmall.copy(
+                                                fontFamily = FontFamily.Monospace,
+                                            ),
+                                            color = MaterialTheme.colorScheme.onErrorContainer,
+                                            textAlign = TextAlign.Start,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
                     Spacer(Modifier.height(4.dp))
-                    Button(
-                        onClick = onRetry,
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier
-                            .height(48.dp)
-                            .testTag("startup_retry_button"),
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(stringResource(R.string.retry))
+                        Button(
+                            onClick = onRetry,
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier
+                                .height(48.dp)
+                                .testTag("startup_retry_button"),
+                        ) {
+                            Text(stringResource(R.string.retry))
+                        }
+                        if (!technicalDetails.isNullOrBlank()) {
+                            OutlinedButton(
+                                onClick = {
+                                    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                                    clipboard?.setPrimaryClip(
+                                        ClipData.newPlainText("firebase_diagnostics", technicalDetails)
+                                    )
+                                    Toast.makeText(context, copiedLabel, Toast.LENGTH_SHORT).show()
+                                },
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier
+                                    .height(48.dp)
+                                    .testTag("startup_copy_details_button"),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.ContentCopy,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Spacer(Modifier.size(6.dp))
+                                Text(stringResource(R.string.copy_details))
+                            }
+                        }
                     }
                 }
             }
@@ -190,16 +281,22 @@ private fun AuthenticatedAppContent(
     val scope = rememberCoroutineScope()
     val credentialManager = remember(context) { safeCreateCredentialManager(context) }
     var dbInitAttempt by remember { mutableIntStateOf(0) }
-    val firestore = remember(context, dbInitAttempt) { FirebaseBootstrap.safeGetFirestore(context) }
+    val dbResult = remember(context, dbInitAttempt) { FirebaseBootstrap.initFirestore(context) }
 
-    if (firestore == null) {
+    if (dbResult is FirebaseInitResult.Failure) {
+        val details = dbResult.formattedDetails()
+        LaunchedEffect(dbInitAttempt, details) {
+            Log.e("AppShell", "Firestore startup failed:\n$details")
+        }
         StartupRecoveryScreen(
             title = "تعذر الاتصال بقاعدة البيانات",
-            message = "لم نتمكن من تهيئة قاعدة بيانات Firestore حالياً. يرجى إعادة المحاولة أو التحقق من إعدادات الاتصال.",
+            message = dbResult.userHint,
+            technicalDetails = details,
             onRetry = { dbInitAttempt++ },
         )
         return
     }
+    val firestore = (dbResult as FirebaseInitResult.Success).value
 
     val viewModel: ExamsViewModel = viewModel(
         key = userId,

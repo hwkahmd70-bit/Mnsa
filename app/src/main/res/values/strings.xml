@@ -29,4 +29,7 @@
     <string name="cd_sign_out">تسجيل الخروج من الحساب</string>
     <string name="cd_bookmark">حفظ السؤال في المفضلة</string>
     <string name="cd_back">رجوع</string>
+    <string name="startup_technical_details">تفاصيل التشخيص الفني</string>
+    <string name="copy_details">نسخ التفاصيل</string>
+    <string name="details_copied">تم نسخ تفاصيل الخطأ</string>
 </resources>

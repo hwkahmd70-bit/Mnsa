@@ -1,5 +1,6 @@
 package com.example.data
 
+import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
@@ -16,16 +17,27 @@ import java.util.UUID
 
 class ExamsRepository(private val db: FirebaseFirestore) {
 
-    private val auth get() = FirebaseBootstrap.safeGetAuth()
+    internal val boundAuth: FirebaseAuth?
+        get() = try {
+            FirebaseAuth.getInstance(db.app)
+        } catch (_: Throwable) {
+            FirebaseBootstrap.safeGetAuth()
+        }
+
+    private fun reportError(
+        exception: Throwable,
+        operation: OperationType,
+        path: String?,
+    ): String = handleFirestoreError(exception, operation, path, authInstance = boundAuth)
 
     private fun requireUserId(): String {
-        val uid = auth?.currentUser?.uid
+        val uid = boundAuth?.currentUser?.uid
         check(!uid.isNullOrBlank()) { "يجب تسجيل الدخول بحساب Google أولاً." }
         return uid
     }
 
     fun isCurrentUserAdmin(): Boolean {
-        val user = auth?.currentUser ?: return false
+        val user = boundAuth?.currentUser ?: return false
         return user.isEmailVerified && user.email.equals(ADMIN_EMAIL, ignoreCase = true)
     }
 
@@ -39,8 +51,8 @@ class ExamsRepository(private val db: FirebaseFirestore) {
             .firstOrNull()
         if (fsError == null && error is CancellationException) throw error
         val exceptionToLog = fsError ?: (error as? Exception)
-        if (exceptionToLog != null && auth?.currentUser?.uid == expectedUid) {
-            handleFirestoreError(exceptionToLog, operation, path)
+        if (exceptionToLog != null && boundAuth?.currentUser?.uid == expectedUid) {
+            reportError(exceptionToLog, operation, path)
         }
         throw error
     }
@@ -94,7 +106,7 @@ class ExamsRepository(private val db: FirebaseFirestore) {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            handleFirestoreError(e, OperationType.CREATE, docPath)
+            reportError(e, OperationType.CREATE, docPath)
             Result.failure(e)
         }
     }
@@ -114,7 +126,7 @@ class ExamsRepository(private val db: FirebaseFirestore) {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            handleFirestoreError(e, OperationType.UPDATE, docPath)
+            reportError(e, OperationType.UPDATE, docPath)
             Result.failure(e)
         }
     }
@@ -255,7 +267,7 @@ class ExamsRepository(private val db: FirebaseFirestore) {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            handleFirestoreError(e, OperationType.WRITE, path)
+            reportError(e, OperationType.WRITE, path)
             Result.failure(e)
         }
     }
@@ -290,7 +302,7 @@ class ExamsRepository(private val db: FirebaseFirestore) {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            handleFirestoreError(
+            reportError(
                 e,
                 if (currentlyBookmarked) OperationType.DELETE else OperationType.CREATE,
                 docPath,
@@ -311,7 +323,7 @@ class ExamsRepository(private val db: FirebaseFirestore) {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            handleFirestoreError(e, OperationType.DELETE, path)
+            reportError(e, OperationType.DELETE, path)
             Result.failure(e)
         }
     }
@@ -394,7 +406,7 @@ class ExamsRepository(private val db: FirebaseFirestore) {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            handleFirestoreError(e, OperationType.WRITE, "curriculum_seed")
+            reportError(e, OperationType.WRITE, "curriculum_seed")
             Result.failure(e)
         }
     }
@@ -432,7 +444,7 @@ class ExamsRepository(private val db: FirebaseFirestore) {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            handleFirestoreError(e, OperationType.CREATE, path)
+            reportError(e, OperationType.CREATE, path)
             Result.failure(e)
         }
     }
@@ -449,7 +461,7 @@ class ExamsRepository(private val db: FirebaseFirestore) {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            handleFirestoreError(e, OperationType.UPDATE, path)
+            reportError(e, OperationType.UPDATE, path)
             Result.failure(e)
         }
     }
@@ -464,7 +476,7 @@ class ExamsRepository(private val db: FirebaseFirestore) {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            handleFirestoreError(e, OperationType.DELETE, path)
+            reportError(e, OperationType.DELETE, path)
             Result.failure(e)
         }
     }
@@ -515,7 +527,7 @@ class ExamsRepository(private val db: FirebaseFirestore) {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            handleFirestoreError(e, OperationType.CREATE, path)
+            reportError(e, OperationType.CREATE, path)
             Result.failure(e)
         }
     }
@@ -532,7 +544,7 @@ class ExamsRepository(private val db: FirebaseFirestore) {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            handleFirestoreError(e, OperationType.UPDATE, path)
+            reportError(e, OperationType.UPDATE, path)
             Result.failure(e)
         }
     }
@@ -547,7 +559,7 @@ class ExamsRepository(private val db: FirebaseFirestore) {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            handleFirestoreError(e, OperationType.DELETE, path)
+            reportError(e, OperationType.DELETE, path)
             Result.failure(e)
         }
     }
@@ -614,7 +626,7 @@ class ExamsRepository(private val db: FirebaseFirestore) {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            handleFirestoreError(e, OperationType.CREATE, path)
+            reportError(e, OperationType.CREATE, path)
             Result.failure(e)
         }
     }
@@ -631,7 +643,7 @@ class ExamsRepository(private val db: FirebaseFirestore) {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            handleFirestoreError(e, OperationType.UPDATE, path)
+            reportError(e, OperationType.UPDATE, path)
             Result.failure(e)
         }
     }
@@ -646,7 +658,7 @@ class ExamsRepository(private val db: FirebaseFirestore) {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            handleFirestoreError(e, OperationType.DELETE, path)
+            reportError(e, OperationType.DELETE, path)
             Result.failure(e)
         }
     }

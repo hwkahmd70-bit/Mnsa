@@ -26,17 +26,14 @@ fun handleFirestoreError(
     exception: Throwable,
     operationType: OperationType,
     path: String?,
+    authInstance: FirebaseAuth? = null,
 ): String {
     val causes = generateSequence(exception) { it.cause }
     val rootError = causes.firstOrNull { it is FirebaseFirestoreException }
         ?: causes.firstOrNull { it !is CancellationException }
         ?: exception
 
-    val auth = try {
-        FirebaseAuth.getInstance()
-    } catch (_: Exception) {
-        null
-    }
+    val auth = authInstance ?: FirebaseBootstrap.safeGetAuth()
     val currentUser = auth?.currentUser
 
     val providerInfoList = currentUser?.providerData?.map { provider ->
