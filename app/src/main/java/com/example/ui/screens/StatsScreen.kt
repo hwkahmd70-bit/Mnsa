@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -42,10 +43,25 @@ import com.example.data.UserProfile
 import com.example.ui.components.EmptyStudyCard
 import com.example.ui.components.ErrorBlock
 import com.example.ui.components.LoadingBlock
+import com.example.ui.components.RoyalGoldCard
+import com.example.ui.components.RoyalSectionHeader
 import com.example.ui.components.TrackBadge
+import com.example.ui.components.WhiteContentCard
 import com.example.ui.components.formatDurationSeconds
+import com.example.ui.theme.ErrorCrimson
 import com.example.ui.theme.ErrorSoftContainer
+import com.example.ui.theme.GoldHighlight
+import com.example.ui.theme.GoldLight
+import com.example.ui.theme.GoldPrimary
+import com.example.ui.theme.MutedTextOnNavy
+import com.example.ui.theme.NavyInk
 import com.example.ui.theme.OnErrorContainer
+import com.example.ui.theme.OnSuccessContainer
+import com.example.ui.theme.PureWhite
+import com.example.ui.theme.RoyalBackgroundBrush
+import com.example.ui.theme.RoyalNavyElevated
+import com.example.ui.theme.SlateMuted
+import com.example.ui.theme.SoftAlabaster
 import com.example.ui.theme.SuccessContainer
 import com.example.ui.theme.SuccessGreen
 
@@ -68,141 +84,130 @@ fun StatsScreen(
             val correct = list.sumOf { it.score }
             val total = list.sumOf { it.totalQuestions }
             val pct = if (total > 0L) ((correct * 100L) / total).toInt() else 0
-            Triple(subject, pct, list.size)
+            Triple(subject, list.size, pct)
         }
-        .sortedByDescending { it.second }
+        .sortedByDescending { it.third }
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 28.dp),
+        modifier = Modifier
+            .fillMaxSize()
+            .background(RoyalBackgroundBrush),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         item {
-            Text(
-                text = "إحصائيات الأداء",
-                style = MaterialTheme.typography.headlineMedium,
-                color = MaterialTheme.colorScheme.onBackground,
-            )
-            Text(
-                text = "تابع تقدمك الدراسي ونسبة إتقانك لكل مادة عبر الزمن",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    text = "نتائجي وإحصائياتي",
+                    style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
+                    color = GoldHighlight,
+                )
+                Text(
+                    text = "تابع تطور مستواك عبر المواد وراجع محاولاتك السابقة",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MutedTextOnNavy,
+                )
+            }
         }
 
-        // Circular Accuracy Hero Card
+        // Royal Navy Gold Accuracy Ring Hero Card
         item {
-            val primaryColor = MaterialTheme.colorScheme.primary
-            val trackColor = MaterialTheme.colorScheme.surfaceContainerHigh
-            Surface(
-                color = MaterialTheme.colorScheme.surfaceContainerLowest,
+            RoyalGoldCard(
+                contentPadding = PaddingValues(20.dp),
                 shape = RoundedCornerShape(24.dp),
-                tonalElevation = 1.dp,
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(20.dp),
+                    modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(20.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            text = "نسبة الدقة الإجمالية",
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                            color = PureWhite,
+                        )
+                        Text(
+                            text = "$totalCorrect إجابة صحيحة من $totalAnswered",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MutedTextOnNavy,
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                            MiniStat(value = "${profile?.totalExamsTaken ?: attempts.size}", label = "اختبار")
+                            MiniStat(value = "${profile?.bestScorePercent ?: 0}%", label = "الأفضل")
+                        }
+                    }
+
                     Box(
-                        modifier = Modifier.size(116.dp),
+                        modifier = Modifier.size(106.dp),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Canvas(modifier = Modifier.fillMaxSize()) {
-                            val strokeWidth = 12.dp.toPx()
-                            val diameter = size.minDimension - strokeWidth
-                            if (diameter <= 0f) return@Canvas
-                            val topLeft = Offset((size.width - diameter) / 2f, (size.height - diameter) / 2f)
+                        val trackColor = RoyalNavyElevated
+                        val arcColor = GoldLight
+                        Canvas(modifier = Modifier.size(98.dp)) {
+                            val strokeWidth = 10.dp.toPx()
+                            val inset = strokeWidth / 2f
                             drawArc(
                                 color = trackColor,
                                 startAngle = 0f,
                                 sweepAngle = 360f,
                                 useCenter = false,
-                                topLeft = topLeft,
-                                size = Size(diameter, diameter),
+                                topLeft = Offset(inset, inset),
+                                size = Size(size.width - strokeWidth, size.height - strokeWidth),
                                 style = Stroke(width = strokeWidth, cap = StrokeCap.Round),
                             )
                             drawArc(
-                                color = primaryColor,
+                                color = arcColor,
                                 startAngle = -90f,
                                 sweepAngle = (overallAccuracy / 100f) * 360f,
                                 useCenter = false,
-                                topLeft = topLeft,
-                                size = Size(diameter, diameter),
+                                topLeft = Offset(inset, inset),
+                                size = Size(size.width - strokeWidth, size.height - strokeWidth),
                                 style = Stroke(width = strokeWidth, cap = StrokeCap.Round),
                             )
                         }
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(
-                                text = "$overallAccuracy%",
-                                style = MaterialTheme.typography.headlineSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurface,
-                            )
-                            Text(
-                                text = "الدقة العامة",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-
-                    Column(
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                        modifier = Modifier.weight(1f),
-                    ) {
-                        StatLine("الاختبارات المكتملة", "${profile?.totalExamsTaken ?: attempts.size}")
-                        StatLine("الإجابات الصحيحة", "$totalCorrect / $totalAnswered")
-                        StatLine("أعلى علامة", "${profile?.bestScorePercent ?: 0}%")
-                        StatLine("أيام النشاط", "${profile?.streakDays ?: 0}")
+                        Text(
+                            text = "$overallAccuracy%",
+                            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                            color = GoldHighlight,
+                        )
                     }
                 }
             }
         }
 
-        // Mastery by subject
         if (masteryBySubject.isNotEmpty()) {
+            item { RoyalSectionHeader(title = "إتقان المواد الدراسية") }
             item {
-                Surface(
-                    color = MaterialTheme.colorScheme.surfaceContainerLowest,
-                    shape = RoundedCornerShape(22.dp),
-                    tonalElevation = 1.dp,
+                WhiteContentCard(
+                    shape = RoundedCornerShape(20.dp),
+                    contentPadding = PaddingValues(18.dp),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Column(
-                        modifier = Modifier.padding(18.dp),
-                        verticalArrangement = Arrangement.spacedBy(14.dp),
-                    ) {
-                        Text(
-                            text = "نسبة الإتقان حسب المادة",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                        )
-                        masteryBySubject.forEach { (subjectName, pct, count) ->
+                    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                        masteryBySubject.forEach { (subject, count, pct) ->
                             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                 ) {
                                     Text(
-                                        text = "$subjectName ($count محاولة)",
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        fontWeight = FontWeight.Medium,
+                                        text = "$subject ($count)",
+                                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                        color = NavyInk,
                                     )
                                     Text(
                                         text = "$pct%",
-                                        style = MaterialTheme.typography.labelLarge,
-                                        color = if (pct >= 65) SuccessGreen else MaterialTheme.colorScheme.secondary,
-                                        fontWeight = FontWeight.Bold,
+                                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                        color = if (pct >= 65) SuccessGreen else GoldPrimary,
                                     )
                                 }
                                 LinearProgressIndicator(
-                                    progress = { pct / 100f },
-                                    color = if (pct >= 65) SuccessGreen else MaterialTheme.colorScheme.secondary,
-                                    trackColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                    progress = { (pct / 100f).coerceIn(0f, 1f) },
+                                    color = if (pct >= 65) SuccessGreen else GoldPrimary,
+                                    trackColor = SoftAlabaster,
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .height(8.dp)
@@ -215,100 +220,80 @@ fun StatsScreen(
             }
         }
 
-        item {
-            Text(
-                text = "سجل الاختبارات السابقة",
-                style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.onBackground,
-            )
-        }
+        item { RoyalSectionHeader(title = "سجل المحاولات") }
 
-        when (attemptsState) {
-            is UiState.Loading -> item { LoadingBlock() }
-            is UiState.Error -> item { ErrorBlock(attemptsState.message) }
-            is UiState.Success -> {
-                if (attemptsState.data.isEmpty()) {
-                    item {
-                        EmptyStudyCard(
-                            title = "لم تكمل أي اختبار بعد",
-                            message = "ابدأ أول اختبار مؤقت أو تدريب سريع وستظهر نتائجك وتحليلاتك المفصلة هنا.",
-                        )
-                    }
-                } else {
-                    items(attemptsState.data, key = { it.id }) { attempt ->
-                        AttemptHistoryCard(
-                            attempt = attempt,
-                            onDelete = { onDeleteAttempt(attempt.id) },
-                        )
-                    }
-                }
+        when {
+            attemptsState is UiState.Loading -> item { LoadingBlock() }
+            attemptsState is UiState.Error -> item { ErrorBlock(attemptsState.message) }
+            attempts.isEmpty() -> item {
+                EmptyStudyCard(
+                    title = "لا توجد محاولات بعد",
+                    message = "ابدأ أول اختبار الآن وستظهر نتائجك التفصيلية وتحليلات أدائك هنا مباشرة.",
+                )
+            }
+            else -> items(attempts, key = { it.id }) { attempt ->
+                AttemptCard(attempt = attempt, onDelete = { onDeleteAttempt(attempt.id) })
             }
         }
+
+        item { Spacer(Modifier.height(12.dp)) }
     }
 }
 
 @Composable
-private fun StatLine(label: String, value: String) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+private fun MiniStat(value: String, label: String) {
+    Column {
         Text(
             text = value,
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSurface,
+            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+            color = GoldHighlight,
+        )
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MutedTextOnNavy,
         )
     }
 }
 
 @Composable
-private fun AttemptHistoryCard(
+private fun AttemptCard(
     attempt: ExamAttempt,
     onDelete: () -> Unit,
 ) {
-    val pct = attempt.scorePercent.toInt()
-    val badgeBg = if (pct >= 50) SuccessContainer else ErrorSoftContainer
-    val badgeFg = if (pct >= 50) SuccessGreen else OnErrorContainer
-
-    Surface(
-        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+    val passed = attempt.scorePercent >= 50L
+    WhiteContentCard(
         shape = RoundedCornerShape(18.dp),
-        tonalElevation = 1.dp,
+        contentPadding = PaddingValues(14.dp),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(14.dp),
+            modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Surface(
-                color = badgeBg,
+                color = if (passed) SuccessContainer else ErrorSoftContainer,
                 shape = RoundedCornerShape(14.dp),
-                modifier = Modifier.size(56.dp),
             ) {
-                Box(contentAlignment = Alignment.Center) {
+                Box(
+                    modifier = Modifier
+                        .size(54.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
                     Text(
-                        text = "$pct%",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = badgeFg,
-                        fontWeight = FontWeight.Bold,
+                        text = "${attempt.scorePercent}%",
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                        color = if (passed) OnSuccessContainer else OnErrorContainer,
                     )
                 }
             }
-            Spacer(Modifier.width(12.dp))
+
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = attempt.examTitle,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                    color = NavyInk,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -317,44 +302,34 @@ private fun AttemptHistoryCard(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    TrackBadge(attempt.track)
+                    TrackBadge(attempt.track, onLightSurface = true)
                     Text(
-                        text = attempt.subjectName,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                Spacer(Modifier.height(4.dp))
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = "${attempt.score}/${attempt.totalQuestions} صحيح",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        text = "${attempt.score}/${attempt.totalQuestions}",
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                        color = SlateMuted,
                     )
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
                             imageVector = Icons.Outlined.Schedule,
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            tint = SlateMuted,
                             modifier = Modifier.size(13.dp),
                         )
                         Spacer(Modifier.width(3.dp))
                         Text(
-                            text = formatDurationSeconds(attempt.durationSeconds.toInt()),
+                            text = formatDurationSeconds(attempt.durationSeconds),
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = SlateMuted,
                         )
                     }
                 }
             }
+
             IconButton(onClick = onDelete) {
                 Icon(
                     imageVector = Icons.Outlined.DeleteOutline,
                     contentDescription = "حذف المحاولة",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    tint = ErrorCrimson,
                 )
             }
         }

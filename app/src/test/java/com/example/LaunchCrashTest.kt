@@ -3,6 +3,8 @@ package com.example
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.ExamsRepository
 import com.example.data.FirebaseBootstrap
@@ -26,8 +28,21 @@ class LaunchCrashTest {
     val composeRule = createAndroidComposeRule<MainActivity>()
 
     @Test
-    fun `main activity initializes firebase and renders google sign in screen`() {
+    fun `main activity initializes firebase, shows splash screen, and transitions to google sign in`() {
+        composeRule.mainClock.autoAdvance = false
+        composeRule.mainClock.advanceTimeBy(100L)
         composeRule.waitForIdle()
+        // First verify the luxury Splash Screen container is displayed
+        composeRule.onNodeWithTag("splash_screen").assertIsDisplayed()
+
+        // Advance past fade-in animation and confirm title is displayed
+        composeRule.mainClock.advanceTimeBy(600L)
+        composeRule.onNodeWithTag("splash_screen_title", useUnmergedTree = true).assertIsDisplayed()
+
+        // Advance past splash delay (1500ms) & crossfade transition (420ms)
+        composeRule.mainClock.advanceTimeBy(2000L)
+        composeRule.waitForIdle()
+
         // Strictly verify we reached AuthScreen and NOT StartupRecoveryScreen
         composeRule.onNodeWithTag("google_sign_in_button").assertIsDisplayed()
     }

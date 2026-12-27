@@ -6,6 +6,13 @@ import android.content.Context
 import android.util.Log
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -32,19 +39,24 @@ import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.MenuBook
+import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Quiz
 import androidx.compose.material.icons.rounded.AdminPanelSettings
 import androidx.compose.material.icons.rounded.Analytics
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.MenuBook
+import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Quiz
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -57,8 +69,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -68,6 +82,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -89,8 +104,27 @@ import com.example.ui.screens.ExamResultScreen
 import com.example.ui.screens.ExamRunnerScreen
 import com.example.ui.screens.ExamsScreen
 import com.example.ui.screens.HomeScreen
+import com.example.ui.screens.ProfileScreen
 import com.example.ui.screens.QuestionBankScreen
+import com.example.ui.screens.SplashScreen
 import com.example.ui.screens.StatsScreen
+import com.example.ui.screens.SubjectsScreen
+import com.example.ui.theme.ErrorCrimson
+import com.example.ui.theme.ErrorSoftContainer
+import com.example.ui.theme.GoldBorder
+import com.example.ui.theme.GoldHighlight
+import com.example.ui.theme.GoldLight
+import com.example.ui.theme.GoldPrimary
+import com.example.ui.theme.MutedTextOnNavy
+import com.example.ui.theme.OnErrorContainer
+import com.example.ui.theme.OnGold
+import com.example.ui.theme.PureWhite
+import com.example.ui.theme.RoyalBackgroundBrush
+import com.example.ui.theme.RoyalNavyCard
+import com.example.ui.theme.RoyalNavyDeep
+import com.example.ui.theme.RoyalNavyElevated
+import com.example.ui.theme.RoyalNavyMidnight
+import com.example.ui.theme.SoftTextOnNavy
 import com.google.firebase.auth.FirebaseAuth
 
 private data class NavDestination(
@@ -101,7 +135,29 @@ private data class NavDestination(
 )
 
 @Composable
-fun AppShell(providedAuth: FirebaseAuth? = null) {
+fun AppShell(
+    providedAuth: FirebaseAuth? = null,
+    showSplashInitially: Boolean = true,
+) {
+    var showSplash by rememberSaveable { mutableStateOf(showSplashInitially) }
+
+    AnimatedContent(
+        targetState = showSplash,
+        transitionSpec = {
+            fadeIn(animationSpec = tween(420)) togetherWith fadeOut(animationSpec = tween(420))
+        },
+        label = "splash_transition",
+    ) { isSplash ->
+        if (isSplash) {
+            SplashScreen(onFinished = { showSplash = false })
+        } else {
+            AppMainEntry(providedAuth = providedAuth)
+        }
+    }
+}
+
+@Composable
+private fun AppMainEntry(providedAuth: FirebaseAuth?) {
     val context = LocalContext.current
     var initAttempt by remember { mutableIntStateOf(0) }
     val authResult = remember(providedAuth, context, initAttempt) {
@@ -131,9 +187,12 @@ fun AppShell(providedAuth: FirebaseAuth? = null) {
         .collectAsStateWithLifecycle(initialValue = auth.currentUser)
 
     val user = currentUser
-    if (user == null) {
-        AuthScreen(onAuthSuccess = { /* AuthStateListener updates currentUser */ })
-    } else {
+    var isGuestMode by rememberSaveable { mutableStateOf(false) }
+
+    if (user != null) {
+        LaunchedEffect(user.uid) {
+            isGuestMode = false
+        }
         key(user.uid) {
             AuthenticatedAppContent(
                 userId = user.uid,
@@ -141,6 +200,19 @@ fun AppShell(providedAuth: FirebaseAuth? = null) {
                 email = user.email,
             )
         }
+    } else if (isGuestMode) {
+        GuestAppContent(
+            onExitGuestMode = { isGuestMode = false },
+        )
+    } else {
+        AuthScreen(
+            onAuthSuccess = {
+                isGuestMode = false
+            },
+            onContinueAsGuest = {
+                isGuestMode = true
+            },
+        )
     }
 }
 
@@ -154,20 +226,22 @@ private fun StartupRecoveryScreen(
     val context = LocalContext.current
     val copiedLabel = stringResource(R.string.details_copied)
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = RoyalNavyDeep,
         contentWindowInsets = WindowInsets.safeDrawing,
     ) { innerPadding ->
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                .background(RoyalBackgroundBrush)
                 .padding(innerPadding)
                 .padding(24.dp),
             contentAlignment = Alignment.Center,
         ) {
             Surface(
-                color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                color = RoyalNavyCard,
                 shape = RoundedCornerShape(24.dp),
-                tonalElevation = 1.dp,
+                border = BorderStroke(1.dp, GoldBorder.copy(alpha = 0.6f)),
+                shadowElevation = 12.dp,
                 modifier = Modifier
                     .widthIn(max = 520.dp)
                     .verticalScroll(rememberScrollState()),
@@ -180,24 +254,24 @@ private fun StartupRecoveryScreen(
                     Icon(
                         imageVector = Icons.Outlined.CloudOff,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.error,
+                        tint = ErrorCrimson,
                         modifier = Modifier.size(48.dp),
                     )
                     Text(
                         text = title,
-                        style = MaterialTheme.typography.headlineSmall,
-                        color = MaterialTheme.colorScheme.onSurface,
+                        style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
+                        color = GoldHighlight,
                         textAlign = TextAlign.Center,
                     )
                     Text(
                         text = message,
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = SoftTextOnNavy,
                         textAlign = TextAlign.Center,
                     )
                     if (!technicalDetails.isNullOrBlank()) {
                         Surface(
-                            color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.45f),
+                            color = ErrorSoftContainer,
                             shape = RoundedCornerShape(14.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -209,8 +283,8 @@ private fun StartupRecoveryScreen(
                             ) {
                                 Text(
                                     text = stringResource(R.string.startup_technical_details),
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = MaterialTheme.colorScheme.onErrorContainer,
+                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                    color = OnErrorContainer,
                                 )
                                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                                     SelectionContainer {
@@ -219,7 +293,7 @@ private fun StartupRecoveryScreen(
                                             style = MaterialTheme.typography.bodySmall.copy(
                                                 fontFamily = FontFamily.Monospace,
                                             ),
-                                            color = MaterialTheme.colorScheme.onErrorContainer,
+                                            color = OnErrorContainer,
                                             textAlign = TextAlign.Start,
                                         )
                                     }
@@ -235,11 +309,12 @@ private fun StartupRecoveryScreen(
                         Button(
                             onClick = onRetry,
                             shape = RoundedCornerShape(14.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = GoldPrimary, contentColor = OnGold),
                             modifier = Modifier
                                 .height(48.dp)
                                 .testTag("startup_retry_button"),
                         ) {
-                            Text(stringResource(R.string.retry))
+                            Text(stringResource(R.string.retry), fontWeight = FontWeight.Bold)
                         }
                         if (!technicalDetails.isNullOrBlank()) {
                             OutlinedButton(
@@ -251,6 +326,8 @@ private fun StartupRecoveryScreen(
                                     Toast.makeText(context, copiedLabel, Toast.LENGTH_SHORT).show()
                                 },
                                 shape = RoundedCornerShape(14.dp),
+                                border = BorderStroke(1.dp, GoldBorder),
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = GoldHighlight),
                                 modifier = Modifier
                                     .height(48.dp)
                                     .testTag("startup_copy_details_button"),
@@ -366,35 +443,60 @@ private fun AuthenticatedAppContent(
         return
     }
 
-    val destinations = remember(viewModel.isAdmin) {
+    // Compact bottom bar matches reference (5 clean destinations); wide Rail also includes Bank & Admin directly
+    val bottomDestinations = remember {
+        listOf(
+            NavDestination(AppTab.HOME, R.string.nav_home, Icons.Rounded.Home, Icons.Outlined.Home),
+            NavDestination(AppTab.SUBJECTS, R.string.nav_subjects, Icons.Rounded.MenuBook, Icons.Outlined.MenuBook),
+            NavDestination(AppTab.EXAMS, R.string.nav_exams, Icons.Rounded.Quiz, Icons.Outlined.Quiz),
+            NavDestination(AppTab.STATS, R.string.nav_stats, Icons.Rounded.Analytics, Icons.Outlined.Analytics),
+            NavDestination(AppTab.PROFILE, R.string.nav_profile, Icons.Rounded.Person, Icons.Outlined.Person),
+        )
+    }
+
+    val railDestinations = remember(viewModel.isAdmin) {
         buildList {
-            add(NavDestination(AppTab.HOME, R.string.nav_home, Icons.Rounded.Home, Icons.Outlined.Home))
-            add(NavDestination(AppTab.EXAMS, R.string.nav_exams, Icons.Rounded.Quiz, Icons.Outlined.Quiz))
+            addAll(bottomDestinations)
             add(NavDestination(AppTab.BANK, R.string.nav_bank, Icons.Rounded.MenuBook, Icons.Outlined.MenuBook))
-            add(NavDestination(AppTab.STATS, R.string.nav_stats, Icons.Rounded.Analytics, Icons.Outlined.Analytics))
             if (viewModel.isAdmin) {
                 add(NavDestination(AppTab.ADMIN, R.string.nav_admin, Icons.Rounded.AdminPanelSettings, Icons.Outlined.AdminPanelSettings))
             }
         }
     }
 
+    val onSignOutAction = {
+        signOutUser(
+            context = context,
+            credentialManager = credentialManager,
+            scope = scope,
+        )
+    }
+
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val useRail = maxWidth >= 700.dp
 
         Scaffold(
-            containerColor = MaterialTheme.colorScheme.background,
+            containerColor = RoyalNavyDeep,
             contentWindowInsets = WindowInsets.safeDrawing,
             snackbarHost = { SnackbarHost(snackbarHostState) },
             bottomBar = {
                 if (!useRail) {
                     NavigationBar(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+                        containerColor = RoyalNavyMidnight,
+                        tonalElevation = 8.dp,
                     ) {
-                        destinations.forEach { dest ->
+                        bottomDestinations.forEach { dest ->
                             val selected = activeTab == dest.tab
                             NavigationBarItem(
                                 selected = selected,
                                 onClick = { viewModel.selectTab(dest.tab) },
+                                colors = NavigationBarItemDefaults.colors(
+                                    selectedIconColor = OnGold,
+                                    selectedTextColor = GoldHighlight,
+                                    indicatorColor = GoldPrimary,
+                                    unselectedIconColor = MutedTextOnNavy,
+                                    unselectedTextColor = MutedTextOnNavy,
+                                ),
                                 icon = {
                                     Icon(
                                         imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
@@ -404,7 +506,9 @@ private fun AuthenticatedAppContent(
                                 label = {
                                     Text(
                                         text = stringResource(dest.labelRes),
-                                        style = MaterialTheme.typography.labelSmall,
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                        ),
                                         maxLines = 1,
                                     )
                                 },
@@ -417,18 +521,26 @@ private fun AuthenticatedAppContent(
             Row(
                 modifier = Modifier
                     .fillMaxSize()
+                    .background(RoyalBackgroundBrush)
                     .padding(innerPadding),
             ) {
                 if (useRail) {
                     NavigationRail(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+                        containerColor = RoyalNavyMidnight,
                         modifier = Modifier.fillMaxHeight(),
                     ) {
-                        destinations.forEach { dest ->
+                        railDestinations.forEach { dest ->
                             val selected = activeTab == dest.tab
                             NavigationRailItem(
                                 selected = selected,
                                 onClick = { viewModel.selectTab(dest.tab) },
+                                colors = NavigationRailItemDefaults.colors(
+                                    selectedIconColor = OnGold,
+                                    selectedTextColor = GoldHighlight,
+                                    indicatorColor = GoldPrimary,
+                                    unselectedIconColor = MutedTextOnNavy,
+                                    unselectedTextColor = MutedTextOnNavy,
+                                ),
                                 icon = {
                                     Icon(
                                         imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
@@ -450,73 +562,118 @@ private fun AuthenticatedAppContent(
                             .fillMaxSize()
                             .widthIn(max = 780.dp),
                     ) {
-                        when (activeTab) {
-                            AppTab.HOME -> HomeScreen(
-                                profileState = profileState,
-                                subjectsState = subjectsState,
-                                examsState = examsState,
-                                questionsState = questionsState,
-                                selectedTrack = selectedTrack,
-                                isAdmin = viewModel.isAdmin,
-                                isBusy = isBusy,
-                                onSelectTrack = viewModel::selectTrack,
-                                onStartQuickPractice = viewModel::startQuickPractice,
-                                onStartExam = viewModel::startExam,
-                                onOpenExamsTab = viewModel::openExamsForSubject,
-                                onSeedCurriculum = viewModel::seedCurriculum,
-                                onSignOut = {
-                                    signOutUser(
-                                        context = context,
-                                        credentialManager = credentialManager,
-                                        scope = scope,
-                                    )
-                                },
-                            )
-                            AppTab.EXAMS -> ExamsScreen(
-                                subjectsState = subjectsState,
-                                examsState = examsState,
-                                questionsState = questionsState,
-                                selectedTrack = selectedTrack,
-                                selectedSubjectId = selectedExamSubjectId,
-                                isAdmin = viewModel.isAdmin,
-                                isBusy = isBusy,
-                                onSelectTrack = viewModel::selectTrack,
-                                onSelectSubject = viewModel::filterExamsBySubject,
-                                onStartExam = viewModel::startExam,
-                                onSeedCurriculum = viewModel::seedCurriculum,
-                            )
-                            AppTab.BANK -> QuestionBankScreen(
-                                subjectsState = subjectsState,
-                                questionsState = questionsState,
-                                bookmarksState = bookmarksState,
-                                selectedTrack = selectedTrack,
-                                selectedSubjectId = selectedBankSubjectId,
-                                onSelectTrack = viewModel::selectTrack,
-                                onSelectSubject = viewModel::filterBankBySubject,
-                                onToggleBookmark = viewModel::toggleBookmark,
-                            )
-                            AppTab.STATS -> StatsScreen(
-                                profileState = profileState,
-                                attemptsState = attemptsState,
-                                onDeleteAttempt = viewModel::deleteAttempt,
-                            )
-                            AppTab.ADMIN -> if (viewModel.isAdmin) {
-                                AdminScreen(
+                        val allQuestions = (questionsState as? com.example.data.UiState.Success)?.data.orEmpty()
+                        val bookmarkedIds = (bookmarksState as? com.example.data.UiState.Success)?.data
+                            .orEmpty()
+                            .map { it.questionId }
+                            .toSet()
+
+                        AnimatedContent(
+                            targetState = activeTab,
+                            transitionSpec = {
+                                fadeIn(animationSpec = tween(220)) togetherWith fadeOut(animationSpec = tween(180))
+                            },
+                            label = "tab_content",
+                        ) { currentTab ->
+                            when (currentTab) {
+                                AppTab.HOME -> HomeScreen(
+                                    profileState = profileState,
                                     subjectsState = subjectsState,
                                     examsState = examsState,
                                     questionsState = questionsState,
+                                    selectedTrack = selectedTrack,
+                                    isAdmin = viewModel.isAdmin,
                                     isBusy = isBusy,
+                                    onSelectTrack = viewModel::selectTrack,
+                                    onStartQuickPractice = {
+                                        viewModel.startQuickPractice(selectedTrack, null, allQuestions)
+                                    },
+                                    onStartExam = { exam ->
+                                        viewModel.startExam(exam, allQuestions)
+                                    },
+                                    onOpenSubjectsTab = { viewModel.selectTab(AppTab.SUBJECTS) },
+                                    onOpenExamsTab = viewModel::openExamsForSubject,
+                                    onOpenStatsTab = { viewModel.selectTab(AppTab.STATS) },
+                                    onOpenProfileTab = { viewModel.selectTab(AppTab.PROFILE) },
+                                    onOpenAdminTab = { viewModel.selectTab(AppTab.ADMIN) },
                                     onSeedCurriculum = viewModel::seedCurriculum,
-                                    onCreateSubject = viewModel::createSubject,
-                                    onToggleSubject = viewModel::toggleSubjectPublished,
-                                    onDeleteSubject = viewModel::deleteSubject,
-                                    onCreateExam = viewModel::createExam,
-                                    onToggleExam = viewModel::toggleExamPublished,
-                                    onDeleteExam = viewModel::deleteExam,
-                                    onCreateQuestion = viewModel::createQuestion,
-                                    onToggleQuestion = viewModel::toggleQuestionPublished,
-                                    onDeleteQuestion = viewModel::deleteQuestion,
+                                    onSignOut = onSignOutAction,
                                 )
+                                AppTab.SUBJECTS -> SubjectsScreen(
+                                    subjectsState = subjectsState,
+                                    examsState = examsState,
+                                    questionsState = questionsState,
+                                    selectedTrack = selectedTrack,
+                                    isAdmin = viewModel.isAdmin,
+                                    isBusy = isBusy,
+                                    onSelectTrack = viewModel::selectTrack,
+                                    onOpenSubjectExams = { subjectId ->
+                                        viewModel.openExamsForSubject(subjectId)
+                                    },
+                                    onSeedCurriculum = viewModel::seedCurriculum,
+                                )
+                                AppTab.EXAMS -> ExamsScreen(
+                                    subjectsState = subjectsState,
+                                    examsState = examsState,
+                                    questionsState = questionsState,
+                                    selectedTrack = selectedTrack,
+                                    selectedSubjectId = selectedExamSubjectId,
+                                    isAdmin = viewModel.isAdmin,
+                                    isBusy = isBusy,
+                                    onSelectTrack = viewModel::selectTrack,
+                                    onSelectSubject = viewModel::filterExamsBySubject,
+                                    onStartExam = { exam ->
+                                        viewModel.startExam(exam, allQuestions)
+                                    },
+                                    onSeedCurriculum = viewModel::seedCurriculum,
+                                )
+                                AppTab.BANK -> QuestionBankScreen(
+                                    subjectsState = subjectsState,
+                                    questionsState = questionsState,
+                                    bookmarksState = bookmarksState,
+                                    selectedTrack = selectedTrack,
+                                    selectedSubjectId = selectedBankSubjectId,
+                                    onSelectTrack = viewModel::selectTrack,
+                                    onSelectSubject = viewModel::filterBankBySubject,
+                                    onToggleBookmark = { question ->
+                                        viewModel.toggleBookmark(question, question.id in bookmarkedIds)
+                                    },
+                                )
+                                AppTab.STATS -> StatsScreen(
+                                    profileState = profileState,
+                                    attemptsState = attemptsState,
+                                    onDeleteAttempt = viewModel::deleteAttempt,
+                                )
+                                AppTab.PROFILE -> ProfileScreen(
+                                    displayName = displayName,
+                                    email = email,
+                                    profileState = profileState,
+                                    selectedTrack = selectedTrack,
+                                    isAdmin = viewModel.isAdmin,
+                                    onSelectTrack = viewModel::selectTrack,
+                                    onOpenStats = { viewModel.selectTab(AppTab.STATS) },
+                                    onOpenBank = { viewModel.selectTab(AppTab.BANK) },
+                                    onOpenAdmin = { viewModel.selectTab(AppTab.ADMIN) },
+                                    onSignOut = onSignOutAction,
+                                )
+                                AppTab.ADMIN -> if (viewModel.isAdmin) {
+                                    AdminScreen(
+                                        subjectsState = subjectsState,
+                                        examsState = examsState,
+                                        questionsState = questionsState,
+                                        isBusy = isBusy,
+                                        onSeedCurriculum = viewModel::seedCurriculum,
+                                        onCreateSubject = viewModel::createSubject,
+                                        onToggleSubject = viewModel::toggleSubjectPublished,
+                                        onDeleteSubject = viewModel::deleteSubject,
+                                        onCreateExam = viewModel::createExam,
+                                        onToggleExam = viewModel::toggleExamPublished,
+                                        onDeleteExam = viewModel::deleteExam,
+                                        onCreateQuestion = viewModel::createQuestion,
+                                        onToggleQuestion = viewModel::toggleQuestionPublished,
+                                        onDeleteQuestion = viewModel::deleteQuestion,
+                                    )
+                                }
                             }
                         }
                     }

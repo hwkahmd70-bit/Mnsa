@@ -32,9 +32,11 @@ import kotlinx.coroutines.launch
 
 enum class AppTab {
     HOME,
+    SUBJECTS,
     EXAMS,
     BANK,
     STATS,
+    PROFILE,
     ADMIN,
 }
 
