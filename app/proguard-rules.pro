@@ -13,3 +13,9 @@
 # Keep Credential Manager & Google Identity classes
 -keep class androidx.credentials.** { *; }
 -keep class com.google.android.libraries.identity.googleid.** { *; }
+
+# Keep generated R.string field names for FirebaseBootstrap defensive fallback
+-keepclassmembers class com.example.R$string {
+    public static <fields>;
+}
+

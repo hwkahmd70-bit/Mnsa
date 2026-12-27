@@ -64,6 +64,15 @@ class LaunchCrashTest {
 
         val webClientId = FirebaseBootstrap.safeGetWebClientId(context)
         assertTrue("default_web_client_id must be present", !webClientId.isNullOrBlank())
+
+        assertEquals("gen-lang-client-0901388181", app1.options.projectId)
+        assertTrue("google_app_id must be present", app1.options.applicationId.isNotBlank())
+        assertTrue("google_api_key must be present", app1.options.apiKey.isNotBlank())
+
+        val status = FirebaseBootstrap.diagnoseStatus(context)
+        assertTrue("Expected ProjectId in diagnostics, got:\n$status", status.contains("ProjectId: gen-lang-client-0901388181"))
+        assertTrue("Expected DatabaseId in diagnostics, got:\n$status", status.contains("DatabaseId: ai-studio-android-e099a840-1ac2-47c9-98ab-f68363ac2427"))
+        assertTrue("Expected all config flags true, got:\n$status", status.contains("Config: appId=true, apiKey=true, webClientId=true"))
     }
 
     @Test
@@ -75,5 +84,10 @@ class LaunchCrashTest {
         val dbResult = FirebaseBootstrap.initFirestore(context)
         assertTrue("Auth should recover via explicit fallback, got $authResult", authResult is FirebaseInitResult.Success)
         assertTrue("Firestore should recover via explicit fallback, got $dbResult", dbResult is FirebaseInitResult.Success)
+
+        val auth = (authResult as FirebaseInitResult.Success).value
+        assertEquals("gen-lang-client-0901388181", auth.app.options.projectId)
+        assertTrue("Recovered google_app_id must be present", auth.app.options.applicationId.isNotBlank())
+        assertTrue("Recovered google_api_key must be present", auth.app.options.apiKey.isNotBlank())
     }
 }

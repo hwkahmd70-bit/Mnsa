@@ -233,7 +233,7 @@ object FirebaseBootstrap {
                 errorMessage = "Missing Firebase string resources: ${missing.joinToString(", ")}",
                 rootCause = null,
                 diagnostics = diagnoseStatus(context),
-                userHint = "بعض إعدادات الربط مع Firebase مفقودة من حزمة التطبيق (${missing.joinToString(", ")}).",
+                userHint = "إعدادات الربط مع Firebase (${missing.joinToString(", ")}) غير مضمّنة في هذه النسخة من التطبيق. يرجى إعادة بناء التطبيق مع وجود ملف app/google-services.json الأصلي.",
             )
         }
 
