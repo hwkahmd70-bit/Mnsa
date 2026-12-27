@@ -24,10 +24,10 @@ jobs:
             echo "Restored registered debug.keystore from secret."
           else
             keytool -genkey -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
-            echo "::warning::Created a temporary debug.keystore. Register its SHA-1 in Firebase Console (or set DEBUG_KEYSTORE_BASE64 secret) for Google Sign-In to work."
+            echo "::warning::Created a temporary debug.keystore. Set DEBUG_KEYSTORE_BASE64 secret (or add this keystore's SHA-1 to Firebase Console) for Google Sign-In to work."
           fi
 
-      - name: Ensure google-services.json is Present
+      - name: Validate Firebase Configuration
         env:
           GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
         run: |
@@ -36,13 +36,34 @@ jobs:
             echo "Restored app/google-services.json from GitHub Secret."
           fi
           if [ ! -s app/google-services.json ]; then
-            echo "::error::Missing app/google-services.json! Commit app/google-services.json or add the GOOGLE_SERVICES_JSON GitHub Secret before building."
+            echo "::error::Missing app/google-services.json! Commit app/google-services.json (from gen-lang-client-0901388181) or add the GOOGLE_SERVICES_JSON GitHub Secret before building."
             exit 1
           fi
-          grep -q '"project_id"' app/google-services.json && grep -q '"mobilesdk_app_id"' app/google-services.json && grep -q '"com.aistudio.syrianexams.qmktxr"' app/google-services.json || {
-            echo "::error::app/google-services.json is invalid or does not match com.aistudio.syrianexams.qmktxr."
+          python3 - <<'EOF'
+          import json, sys
+          with open("app/google-services.json", "r", encoding="utf-8") as f:
+              data = json.load(f)
+          project_id = data.get("project_info", {}).get("project_id", "")
+          if project_id != "gen-lang-client-0901388181":
+              print(f"::error::Unexpected Firebase project_id '{project_id}'. Expected 'gen-lang-client-0901388181'.", file=sys.stderr)
+              sys.exit(1)
+          clients = data.get("client", [])
+          matched = [
+              c for c in clients
+              if c.get("client_info", {}).get("android_client_info", {}).get("package_name") == "com.aistudio.syrianexams.qmktxr"
+          ]
+          if not matched:
+              print("::error::No client entry found for package com.aistudio.syrianexams.qmktxr in app/google-services.json.", file=sys.stderr)
+              sys.exit(1)
+          has_sha1 = any(o.get("client_type") == 1 and o.get("android_info", {}).get("certificate_hash") for o in matched[0].get("oauth_client", []))
+          if not has_sha1:
+              print("::warning::No Android OAuth certificate_hash (SHA-1) found for com.aistudio.syrianexams.qmktxr.")
+          print("Verified app/google-services.json matches gen-lang-client-0901388181 and com.aistudio.syrianexams.qmktxr.")
+          EOF
+          if [ ! -s app/src/main/res/values/firebase_applet_config.xml ] || ! grep -q "firestore_database_id" app/src/main/res/values/firebase_applet_config.xml; then
+            echo "::error::Missing app/src/main/res/values/firebase_applet_config.xml with firestore_database_id."
             exit 1
-          }
+          fi
 
       - name: Accept Android SDK Licenses
         run: yes | sdkmanager --licenses || true
