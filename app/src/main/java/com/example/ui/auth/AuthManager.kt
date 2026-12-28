@@ -41,6 +41,17 @@ object GoogleAuthDiagnostics {
         "إعدادات تسجيل الدخول عبر Google غير مكتملة: القيمة default_web_client_id مفقودة من ملف app/google-services.json " +
             "(يجب استبدال الملف التجريبي بالملف الأصلي من Firebase Console وتفعيل موفّر Google وإضافة بصمتي SHA-1 وSHA-256)."
 
+    fun describeReadinessIssue(readiness: FirebaseBootstrap.FirebaseAuthReadiness): String? = when {
+        readiness.isPlaceholderConfig ->
+            "ملف google-services.json الحالي يحتوي على مفتاح تجريبي وهمي وليس إعدادات Firebase حقيقية " +
+                "(المشروع: ${readiness.projectId}، الحزمة: ${readiness.packageName}). " +
+                "استبدله بالملف الأصلي من Firebase Console مع تفعيل موفّر Google وإضافة بصمتي SHA-1 وSHA-256."
+        !readiness.hasWebClientId -> missingWebClientIdMessage()
+        !readiness.hasAppId || !readiness.hasApiKey ->
+            "إعدادات Firebase غير مكتملة داخل التطبيق (appId=${readiness.hasAppId}, apiKey=${readiness.hasApiKey})."
+        else -> null
+    }
+
     fun describeFirebaseAuthError(errorCode: String?, rawMessage: String?): String {
         val code = errorCode.orEmpty().uppercase()
         val msg = rawMessage.orEmpty()
@@ -49,6 +60,18 @@ object GoogleAuthDiagnostics {
                 "موفّر تسجيل الدخول عبر Google غير مفعّل في Firebase Console (Authentication → Sign-in method → Google)."
             "ERROR_INVALID_CREDENTIAL", "ERROR_INVALID_ID_TOKEN" ->
                 "رمز التحقق من Google غير صالح أو منتهي الصلاحية. تحقق من إعدادات OAuth Client ID وملف google-services.json."
+            "ERROR_INVALID_API_KEY" ->
+                "مفتاح API في ملف google-services.json غير صالح أو تجريبي. استبدله بالملف الأصلي من Firebase Console."
+            "ERROR_APP_NOT_AUTHORIZED" ->
+                "هذا التطبيق غير مصرّح له باستخدام Firebase Auth. تأكد من مطابقة اسم الحزمة وبصمتي SHA-1 وSHA-256."
+            "ERROR_ACCOUNT_EXISTS_WITH_DIFFERENT_CREDENTIAL" ->
+                "هذا البريد الإلكتروني مرتبط بطريقة تسجيل دخول أخرى في المنصة."
+            "ERROR_TOO_MANY_REQUESTS" ->
+                "محاولات دخول متكررة خلال وقت قصير. انتظر قليلاً ثم أعد المحاولة."
+            "ERROR_USER_NOT_FOUND" ->
+                "لا يوجد حساب مسجّل بهذه البيانات."
+            "ERROR_WRONG_PASSWORD" ->
+                "كلمة المرور غير صحيحة."
             "ERROR_USER_DISABLED" ->
                 "تم تعطيل هذا الحساب من قِبل إدارة المنصة."
             "ERROR_NETWORK_REQUEST_FAILED" ->
@@ -57,6 +80,22 @@ object GoogleAuthDiagnostics {
                 "حدث خطأ داخلي في خدمة المصادقة. تأكد من صحة ملف google-services.json ومفتاح API الحقيقي."
             else -> msg.takeIf { it.isNotBlank() }?.let { "تعذر إتمام تسجيل الدخول ($code): $it" }
                 ?: "تعذر إتمام تسجيل الدخول عبر Firebase Authentication ($code)."
+        }
+    }
+
+    fun describeCredentialException(rawMessage: String?): String {
+        val detail = rawMessage.orEmpty().trim()
+        val lower = detail.lowercase()
+        return when {
+            "developer_error" in lower || "28444" in lower || "sha-1" in lower || "reauth" in lower ||
+                "10:" in lower || "12500" in lower ->
+                "تعذر إتمام تسجيل الدخول بسبب عدم تطابق بصمة SHA-1/SHA-256 أو إعدادات OAuth في ملف google-services.json. ($detail)"
+            "default_web_client_id" in lower || "client_id" in lower ->
+                missingWebClientIdMessage()
+            "api_not_connected" in lower || "network" in lower ->
+                "تعذر الاتصال بخدمات Google Play. تحقق من الإنترنت وحاول مجدداً."
+            detail.isNotBlank() -> detail
+            else -> "تعذر تسجيل الدخول عبر Google. حاول مجدداً."
         }
     }
 }
@@ -178,8 +217,12 @@ fun onGoogleSignInClicked(
         onAuthError("تعذر تشغيل تسجيل الدخول من هذه الشاشة.")
         return
     }
-    val clientId = FirebaseBootstrap.safeGetWebClientId(context) ?: run {
-        onAuthError(GoogleAuthDiagnostics.missingWebClientIdMessage())
+    val readiness = FirebaseBootstrap.checkAuthReadiness(context)
+    val clientId = FirebaseBootstrap.safeGetWebClientId(context)
+    if (clientId == null) {
+        val msg = GoogleAuthDiagnostics.describeReadinessIssue(readiness)
+            ?: GoogleAuthDiagnostics.missingWebClientIdMessage()
+        onAuthError(msg)
         return
     }
     val signInOption = GetSignInWithGoogleOption.Builder(serverClientId = clientId).build()
@@ -218,14 +261,7 @@ fun onGoogleSignInClicked(
             val detail = e.errorMessage?.toString()?.takeIf { it.isNotBlank() }
                 ?: e.message?.takeIf { it.isNotBlank() }
                 ?: ""
-            val lower = detail.lowercase()
-            val message = when {
-                "developer_error" in lower || "28444" in lower || "sha-1" in lower || "reauth" in lower ->
-                    "تعذر إتمام تسجيل الدخول بسبب عدم تطابق بصمة SHA-1/SHA-256 أو ملف google-services.json في إعدادات Firebase. ($detail)"
-                detail.isNotBlank() -> detail
-                else -> "تعذر تسجيل الدخول عبر Google. حاول مجدداً."
-            }
-            onAuthError(message)
+            onAuthError(GoogleAuthDiagnostics.describeCredentialException(detail))
         } catch (e: FirebaseAuthException) {
             Log.e(AUTH_TAG, "FirebaseAuthException during Google Sign-In: code=${e.errorCode}", e)
             onAuthError(GoogleAuthDiagnostics.describeFirebaseAuthError(e.errorCode, e.localizedMessage ?: e.message))

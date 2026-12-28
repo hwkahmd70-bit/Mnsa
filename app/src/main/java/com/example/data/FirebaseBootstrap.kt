@@ -189,6 +189,49 @@ object FirebaseBootstrap {
     fun safeGetFirestore(context: Context): FirebaseFirestore? =
         (initFirestore(context) as? FirebaseInitResult.Success)?.value
 
+    data class FirebaseAuthReadiness(
+        val packageName: String,
+        val projectId: String,
+        val hasAppId: Boolean,
+        val hasApiKey: Boolean,
+        val hasWebClientId: Boolean,
+        val isPlaceholderConfig: Boolean,
+        val playServicesStatus: String,
+    ) {
+        val isGoogleSignInReady: Boolean
+            get() = hasAppId && hasApiKey && hasWebClientId && !isPlaceholderConfig
+
+        val isAiLogicConfigReady: Boolean
+            get() = hasAppId && hasApiKey && !isPlaceholderConfig
+    }
+
+    fun isPlaceholderApiKey(apiKey: String?): Boolean {
+        val clean = apiKey.orEmpty().trim()
+        return clean.isEmpty() ||
+            clean.contains("DummyKey", ignoreCase = true) ||
+            clean.contains("placeholder", ignoreCase = true) ||
+            clean == "AIzaSyDummyKeyForBuildOnly1234567890"
+    }
+
+    fun checkAuthReadiness(context: Context): FirebaseAuthReadiness {
+        val appContext = context.applicationContext ?: context
+        val projectId = readGeneratedString(appContext, "project_id").orEmpty()
+        val appId = readGeneratedString(appContext, "google_app_id").orEmpty()
+        val apiKey = readGeneratedString(appContext, "google_api_key").orEmpty()
+        val senderId = readGeneratedString(appContext, "gcm_defaultSenderId").orEmpty()
+        val webClientId = readGeneratedString(appContext, "default_web_client_id").orEmpty()
+        val isPlaceholder = isPlaceholderApiKey(apiKey) || senderId == "123456789012"
+        return FirebaseAuthReadiness(
+            packageName = appContext.packageName,
+            projectId = projectId.ifBlank { "missing" },
+            hasAppId = appId.isNotBlank(),
+            hasApiKey = apiKey.isNotBlank(),
+            hasWebClientId = webClientId.isNotBlank(),
+            isPlaceholderConfig = isPlaceholder,
+            playServicesStatus = checkPlayServicesStatus(appContext),
+        )
+    }
+
     fun safeGetWebClientId(context: Context): String? =
         readGeneratedString(context.applicationContext ?: context, "default_web_client_id")
 

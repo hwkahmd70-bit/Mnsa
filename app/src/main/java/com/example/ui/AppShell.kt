@@ -46,6 +46,7 @@ import androidx.compose.material.icons.outlined.Quiz
 import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material.icons.rounded.AdminPanelSettings
 import androidx.compose.material.icons.rounded.Analytics
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.AutoStories
 import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.Home
@@ -101,6 +102,7 @@ import com.example.data.EntryPortal
 import com.example.data.ExamsRepository
 import com.example.data.FirebaseBootstrap
 import com.example.data.FirebaseInitResult
+import com.example.data.StudyTrack
 import com.example.data.UiState
 import com.example.ui.auth.AuthScreen
 import com.example.ui.auth.authStateFlow
@@ -175,6 +177,43 @@ fun AppShell(
 @Composable
 private fun AppMainEntry(providedAuth: FirebaseAuth?) {
     val context = LocalContext.current
+    var showStandaloneAi by rememberSaveable { mutableStateOf(false) }
+
+    // Standalone Student AI Tutor is strictly independent from Firebase Auth & Firestore.
+    if (showStandaloneAi) {
+        val standaloneTutorVm: StudentAiTutorViewModel = viewModel(
+            key = "standalone_student_ai",
+            factory = viewModelFactory {
+                initializer {
+                    StudentAiTutorViewModel(
+                        aiRepo = null,
+                        userId = null,
+                        initialTrack = StudyTrack.BAC_SCI,
+                    )
+                }
+            },
+        )
+        Scaffold(
+            containerColor = RoyalPurpleDeep,
+            contentWindowInsets = WindowInsets.safeDrawing,
+        ) { innerPadding ->
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding),
+            ) {
+                StudentAiTutorScreen(
+                    tutorViewModel = standaloneTutorVm,
+                    selectedTrack = StudyTrack.BAC_SCI,
+                    contextSubjectName = null,
+                    initialPrompt = null,
+                    onBack = { showStandaloneAi = false },
+                )
+            }
+        }
+        return
+    }
+
     var initAttempt by remember { mutableIntStateOf(0) }
     val authResult = remember(providedAuth, context, initAttempt) {
         if (providedAuth != null) {
@@ -194,6 +233,7 @@ private fun AppMainEntry(providedAuth: FirebaseAuth?) {
             message = authResult.userHint,
             technicalDetails = details,
             onRetry = { initAttempt++ },
+            onOpenStudentAi = { showStandaloneAi = true },
         )
         return
     }
@@ -224,6 +264,7 @@ private fun AppMainEntry(providedAuth: FirebaseAuth?) {
                     userId = user.uid,
                     displayName = user.displayName.orEmpty(),
                     email = user.email,
+                    onOpenStandaloneStudentAi = { showStandaloneAi = true },
                 )
             }
         }
@@ -242,6 +283,9 @@ private fun AppMainEntry(providedAuth: FirebaseAuth?) {
                 entryPortalName = EntryPortal.STUDENT.name
                 isGuestMode = true
             },
+            onOpenStudentAi = {
+                showStandaloneAi = true
+            },
         )
     }
 }
@@ -252,6 +296,7 @@ private fun StartupRecoveryScreen(
     message: String,
     technicalDetails: String? = null,
     onRetry: () -> Unit,
+    onOpenStudentAi: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val copiedLabel = stringResource(R.string.details_copied)
@@ -370,6 +415,26 @@ private fun StartupRecoveryScreen(
                                 Spacer(Modifier.size(6.dp))
                                 Text(stringResource(R.string.copy_details))
                             }
+                        }
+                    }
+                    if (onOpenStudentAi != null) {
+                        OutlinedButton(
+                            onClick = onOpenStudentAi,
+                            shape = RoundedCornerShape(14.dp),
+                            border = BorderStroke(1.dp, GoldBorder.copy(alpha = 0.85f)),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = GoldHighlight),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp)
+                                .testTag("startup_open_student_ai_button"),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.AutoAwesome,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Spacer(Modifier.size(8.dp))
+                            Text("فتح مساعد الطلاب الذكي (مستقل)", fontWeight = FontWeight.Bold)
                         }
                     }
                 }
@@ -513,6 +578,7 @@ private fun StudentAppContent(
     userId: String,
     displayName: String,
     email: String?,
+    onOpenStandaloneStudentAi: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -530,6 +596,7 @@ private fun StudentAppContent(
             message = dbResult.userHint,
             technicalDetails = details,
             onRetry = { dbInitAttempt++ },
+            onOpenStudentAi = onOpenStandaloneStudentAi,
         )
         return
     }

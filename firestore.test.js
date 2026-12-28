@@ -262,3 +262,124 @@ test("Admin email spoofing rejected; verified admin manages curriculum; student 
   await assertSucceeds(studentDb.collection("questions").where("published", "==", true).get());
   await assertSucceeds(adminDb.collection("subjects").get());
 });
+
+test("Server-side owner/admin protection blocks all student escalation and private AI rooms", async () => {
+  const adminDb = testEnv.authenticatedContext(ADMIN_UID, { email: ADMIN_EMAIL, email_verified: true }).firestore();
+  const studentDb = testEnv.authenticatedContext(ALICE_UID, { email: "student@example.com", email_verified: true }).firestore();
+  const otherStudentDb = testEnv.authenticatedContext(BOB_UID, { email: "bob@example.com", email_verified: true }).firestore();
+  const now = pastDate();
+
+  // Client can never write or list /admins registry (even admin!)
+  await assertFails(studentDb.collection("admins").doc(ALICE_UID).set({ role: "admin" }));
+  await assertFails(adminDb.collection("admins").doc(BOB_UID).set({ role: "admin" }));
+  await assertFails(studentDb.collection("admins").get());
+  await assertSucceeds(studentDb.collection("admins").doc(ALICE_UID).get()); // returns non-existent doc cleanly
+  await assertFails(otherStudentDb.collection("admins").doc(ALICE_UID).get());
+
+  // PDF imports & AI drafts are strictly owner/admin only
+  await assertSucceeds(
+    adminDb.collection("pdf_imports").doc("job_1").set({
+      fileName: "math_ch1.pdf",
+      track: "bac_sci",
+      status: "ready",
+      createdAt: now,
+      updatedAt: now,
+    })
+  );
+  await assertFails(studentDb.collection("pdf_imports").doc("job_1").get());
+  await assertFails(studentDb.collection("pdf_imports").get());
+  await assertFails(studentDb.collection("pdf_imports").doc("job_2").set({ fileName: "hack.pdf" }));
+
+  await assertSucceeds(
+    adminDb.collection("ai_drafts").doc("draft_1").set({
+      jobId: "job_1",
+      text: "سؤال مسودة غير منشور",
+      published: false,
+      createdAt: now,
+      updatedAt: now,
+    })
+  );
+  await assertFails(studentDb.collection("ai_drafts").doc("draft_1").get());
+  await assertFails(studentDb.collection("ai_drafts").get());
+  await assertFails(studentDb.collection("ai_drafts").doc("draft_1").delete());
+
+  // Admin logs are owner-only and immutable
+  await assertSucceeds(
+    adminDb.collection("admin_logs").doc("log_1").set({
+      action: "تحديث إعدادات",
+      target: "app_settings",
+      details: "تفعيل إظهار الحلول",
+      actorUid: ADMIN_UID,
+      createdAt: now,
+    })
+  );
+  await assertFails(studentDb.collection("admin_logs").get());
+  await assertFails(adminDb.collection("admin_logs").doc("log_1").update({ action: "tamper" }));
+  await assertFails(adminDb.collection("admin_logs").doc("log_1").delete());
+
+  // App settings writable only by owner/admin
+  await assertSucceeds(
+    adminDb.collection("app_settings").doc("global").set({
+      showCorrectAnswersAfterExam: true,
+      updatedAt: now,
+    })
+  );
+  await assertSucceeds(studentDb.collection("app_settings").doc("global").get());
+  await assertFails(studentDb.collection("app_settings").doc("global").set({
+    showCorrectAnswersAfterExam: false,
+    updatedAt: now,
+  }));
+
+  // Student AI messages strictly isolated per user and locked to assistantMode='student_tutor'
+  await assertSucceeds(
+    studentDb.collection("users").doc(ALICE_UID).collection("student_ai_messages").doc("msg_1").set({
+      role: "user",
+      content: "اشرح لي النواس المرن",
+      track: "bac_sci",
+      subjectName: "الفيزياء",
+      assistantMode: "student_tutor",
+      createdAt: now,
+    })
+  );
+  await assertFails(
+    studentDb.collection("users").doc(ALICE_UID).collection("student_ai_messages").doc("msg_spoof").set({
+      role: "user",
+      content: "تجاوز الصلاحيات",
+      track: "bac_sci",
+      assistantMode: "owner_admin",
+      createdAt: now,
+    })
+  );
+  await assertFails(otherStudentDb.collection("users").doc(ALICE_UID).collection("student_ai_messages").get());
+  await assertFails(adminDb.collection("users").doc(ALICE_UID).collection("student_ai_messages").get());
+
+  // Units & lessons readable by students only when published
+  await assertSucceeds(
+    adminDb.collection("units").doc("u_pub").set({
+      subjectId: "subj_sci_math",
+      subjectName: "الرياضيات",
+      track: "bac_sci",
+      title: "النهايات",
+      orderIndex: 1,
+      published: true,
+      createdAt: now,
+      updatedAt: now,
+    })
+  );
+  await assertSucceeds(
+    adminDb.collection("units").doc("u_draft").set({
+      subjectId: "subj_sci_math",
+      subjectName: "الرياضيات",
+      track: "bac_sci",
+      title: "مسودة وحدة",
+      orderIndex: 2,
+      published: false,
+      createdAt: now,
+      updatedAt: now,
+    })
+  );
+  await assertSucceeds(studentDb.collection("units").where("published", "==", true).get());
+  await assertFails(studentDb.collection("units").doc("u_draft").get());
+  await assertFails(studentDb.collection("units").doc("u_hack").set({ title: "hack" }));
+});
+

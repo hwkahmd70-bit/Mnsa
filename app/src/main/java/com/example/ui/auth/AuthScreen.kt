@@ -41,6 +41,7 @@ import androidx.compose.material.icons.outlined.PersonOutline
 import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.School
 import androidx.compose.material3.AlertDialog
@@ -148,6 +149,7 @@ fun AuthScreen(
     onSelectPortal: (EntryPortal) -> Unit = {},
     onAuthSuccess: () -> Unit,
     onContinueAsGuest: () -> Unit = {},
+    onOpenStudentAi: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -1170,6 +1172,44 @@ fun AuthScreen(
                                 text = stringResource(R.string.continue_as_guest),
                                 style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                                 color = PureWhite,
+                            )
+                        }
+                    }
+
+                    Spacer(Modifier.height(6.dp))
+
+                    // Direct standalone Student AI Tutor access — technically independent from Firebase Auth
+                    Surface(
+                        color = DarkGlassElevated.copy(alpha = 0.92f),
+                        shape = RoundedCornerShape(50),
+                        border = BorderStroke(1.2.dp, GoldBorder.copy(alpha = 0.8f)),
+                        shadowElevation = 6.dp,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 50.dp)
+                            .clip(RoundedCornerShape(50))
+                            .clickable(onClick = onOpenStudentAi)
+                            .testTag("auth_open_student_ai_button"),
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.AutoAwesome,
+                                contentDescription = null,
+                                tint = GoldHighlight,
+                                modifier = Modifier.size(20.dp),
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                text = "المساعد الذكي للطلاب (بدون تسجيل دخول)",
+                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                color = GoldHighlight,
+                                maxLines = 1,
                             )
                         }
                     }
