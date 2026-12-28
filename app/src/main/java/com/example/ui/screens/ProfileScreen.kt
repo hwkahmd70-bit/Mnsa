@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -23,6 +22,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.outlined.AdminPanelSettings
 import androidx.compose.material.icons.outlined.Analytics
+import androidx.compose.material.icons.outlined.LibraryBooks
 import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material.icons.outlined.School
 import androidx.compose.material.icons.rounded.ChevronLeft
@@ -30,7 +30,6 @@ import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -51,21 +50,22 @@ import com.example.data.UiState
 import com.example.data.UserProfile
 import com.example.ui.components.GoldPillBadge
 import com.example.ui.components.RoyalGoldCard
+import com.example.ui.components.RoyalSectionHeader
 import com.example.ui.components.TrackSelectorRow
 import com.example.ui.components.WhiteContentCard
+import com.example.ui.theme.DarkGlassElevated
+import com.example.ui.theme.DarkPurpleBorder
 import com.example.ui.theme.ErrorCrimson
-import com.example.ui.theme.GoldBorder
-import com.example.ui.theme.GoldDeep
 import com.example.ui.theme.GoldHighlight
+import com.example.ui.theme.GoldLight
 import com.example.ui.theme.GoldPrimary
+import com.example.ui.theme.LightLavenderBackgroundBrush
 import com.example.ui.theme.MutedTextOnNavy
-import com.example.ui.theme.NavyInk
 import com.example.ui.theme.PureWhite
-import com.example.ui.theme.RoyalBackgroundBrush
-import com.example.ui.theme.RoyalNavyCard
-import com.example.ui.theme.RoyalNavyDeep
+import com.example.ui.theme.PurpleInk
+import com.example.ui.theme.RoyalHeaderBrush
+import com.example.ui.theme.RoyalPurpleDeep
 import com.example.ui.theme.SlateMuted
-import com.example.ui.theme.SoftAlabaster
 import com.example.ui.theme.SubjectBlue
 
 @Composable
@@ -78,6 +78,7 @@ fun ProfileScreen(
     onSelectTrack: (StudyTrack) -> Unit,
     onOpenStats: () -> Unit,
     onOpenBank: () -> Unit,
+    onOpenLibrary: () -> Unit = {},
     onOpenAdmin: () -> Unit,
     onSignOut: () -> Unit,
 ) {
@@ -89,49 +90,52 @@ fun ProfileScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(RoyalBackgroundBrush)
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 18.dp),
+            .background(LightLavenderBackgroundBrush)
+            .verticalScroll(rememberScrollState()),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
-        Text(
-            text = "ملفي الشخصي",
-            style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
-            color = GoldHighlight,
-        )
-
-        // Top Avatar Section matching reference Profile screen
+        // Curved Royal Purple Profile Hero Header
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(
-                    Brush.radialGradient(
-                        colors = listOf(GoldPrimary.copy(alpha = 0.2f), Color.Transparent),
-                        radius = 340f,
-                    )
-                ),
+                .shadow(12.dp, RoundedCornerShape(bottomStart = 32.dp, bottomEnd = 32.dp), spotColor = RoyalPurpleDeep.copy(alpha = 0.4f))
+                .clip(RoundedCornerShape(bottomStart = 32.dp, bottomEnd = 32.dp))
+                .background(RoyalHeaderBrush)
+                .border(
+                    width = 1.dp,
+                    brush = Brush.horizontalGradient(listOf(GoldPrimary.copy(alpha = 0.25f), GoldHighlight.copy(alpha = 0.85f), GoldPrimary.copy(alpha = 0.25f))),
+                    shape = RoundedCornerShape(bottomStart = 32.dp, bottomEnd = 32.dp),
+                )
+                .padding(horizontal = 20.dp, vertical = 22.dp),
             contentAlignment = Alignment.Center,
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    text = "ملفي الشخصي",
+                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                    color = GoldHighlight,
+                )
+
+                Spacer(Modifier.height(16.dp))
+
                 Box(
                     modifier = Modifier
-                        .size(104.dp)
-                        .shadow(14.dp, CircleShape, spotColor = GoldPrimary.copy(alpha = 0.45f))
+                        .size(98.dp)
+                        .shadow(14.dp, CircleShape, spotColor = GoldPrimary.copy(alpha = 0.55f))
                         .clip(CircleShape)
-                        .background(RoyalNavyCard)
-                        .border(2.5.dp, GoldPrimary, CircleShape),
+                        .background(RoyalPurpleDeep)
+                        .border(2.5.dp, Brush.linearGradient(listOf(GoldHighlight, GoldPrimary, GoldHighlight)), CircleShape),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Person,
                         contentDescription = shownName,
                         tint = GoldHighlight,
-                        modifier = Modifier.size(58.dp),
+                        modifier = Modifier.size(54.dp),
                     )
                 }
 
-                Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(12.dp))
 
                 Text(
                     text = shownName,
@@ -141,6 +145,7 @@ fun ProfileScreen(
                 )
 
                 if (!email.isNullOrBlank()) {
+                    Spacer(Modifier.height(2.dp))
                     Text(
                         text = email,
                         style = MaterialTheme.typography.bodySmall,
@@ -148,7 +153,7 @@ fun ProfileScreen(
                     )
                 }
 
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(12.dp))
 
                 GoldPillBadge(
                     text = selectedTrack.labelAr,
@@ -157,83 +162,95 @@ fun ProfileScreen(
             }
         }
 
-        // Quick real KPI bar
-        RoyalGoldCard(
-            contentPadding = PaddingValues(vertical = 14.dp, horizontal = 10.dp),
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-            ) {
-                ProfileStatCell("${profile?.totalExamsTaken ?: 0}", "اختبار")
-                ProfileStatCell("${profile?.accuracyPercent ?: 0}%", "الدقة")
-                ProfileStatCell("${profile?.bestScorePercent ?: 0}%", "الأفضل")
-            }
-        }
-
-        // Saved grade selector persisted to Firestore
         Column(
-            modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Text(
-                text = "الصف الدراسي المحفوظ",
-                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                color = GoldHighlight,
-            )
-            TrackSelectorRow(
-                selectedTrack = selectedTrack,
-                onSelectTrack = onSelectTrack,
-            )
-        }
+            // Quick real KPI bar
+            RoyalGoldCard(
+                contentPadding = PaddingValues(vertical = 14.dp, horizontal = 10.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                ) {
+                    ProfileStatCell("${profile?.totalExamsTaken ?: 0}", "اختبار")
+                    ProfileStatCell("${profile?.accuracyPercent ?: 0}%", "الدقة")
+                    ProfileStatCell("${profile?.bestScorePercent ?: 0}%", "الأفضل")
+                }
+            }
 
-        // Crisp White Actions Card matching reference Profile screen
-        WhiteContentCard(
-            shape = RoundedCornerShape(24.dp),
-            contentPadding = PaddingValues(vertical = 6.dp),
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Column(modifier = Modifier.fillMaxWidth()) {
-                ProfileActionRow(
-                    icon = Icons.Outlined.Analytics,
-                    label = "نتائجي وإحصائياتي",
-                    subtitle = "تقرير الدقة وسجل الاختبارات",
-                    tint = SubjectBlue,
-                    onClick = onOpenStats,
+            // Saved grade selector persisted to Firestore
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                RoyalSectionHeader(title = "الصف الدراسي المحفوظ", onDarkSurface = false)
+                TrackSelectorRow(
+                    selectedTrack = selectedTrack,
+                    onSelectTrack = onSelectTrack,
                 )
-                HorizontalDivider(color = SoftAlabaster, modifier = Modifier.padding(horizontal = 16.dp))
-                ProfileActionRow(
-                    icon = Icons.Outlined.MenuBook,
-                    label = "بنك الأسئلة والمحفوظات",
-                    subtitle = "تصفح الأسئلة الوزارية مع الحل والشرح",
-                    tint = GoldDeep,
-                    onClick = onOpenBank,
-                )
-                if (isAdmin) {
-                    HorizontalDivider(color = SoftAlabaster, modifier = Modifier.padding(horizontal = 16.dp))
+            }
+
+            // Crisp White Actions Card matching Royal Purple & Gold reference
+            WhiteContentCard(
+                shape = RoundedCornerShape(24.dp),
+                glowingPurpleBorder = true,
+                contentPadding = PaddingValues(vertical = 6.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
                     ProfileActionRow(
-                        icon = Icons.Outlined.AdminPanelSettings,
-                        label = "لوحة الإدارة",
-                        subtitle = "إدارة المواد والاختبارات والأسئلة",
-                        tint = RoyalNavyDeep,
-                        onClick = onOpenAdmin,
-                        testTag = "profile_admin_button",
+                        icon = Icons.Outlined.LibraryBooks,
+                        label = "مكتبتي والمحفوظات",
+                        subtitle = "الأسئلة المحفوظة والوحدات الدراسية",
+                        tint = GoldHighlight,
+                        onClick = onOpenLibrary,
+                    )
+                    HorizontalDivider(color = DarkPurpleBorder.copy(alpha = 0.45f), modifier = Modifier.padding(horizontal = 16.dp))
+                    ProfileActionRow(
+                        icon = Icons.Outlined.Analytics,
+                        label = "نتائجي وإحصائياتي",
+                        subtitle = "تقرير الدقة وسجل الاختبارات",
+                        tint = SubjectBlue,
+                        onClick = onOpenStats,
+                    )
+                    HorizontalDivider(color = DarkPurpleBorder.copy(alpha = 0.45f), modifier = Modifier.padding(horizontal = 16.dp))
+                    ProfileActionRow(
+                        icon = Icons.Outlined.MenuBook,
+                        label = "بنك الأسئلة",
+                        subtitle = "تصفح الأسئلة الوزارية مع الحل والشرح",
+                        tint = GoldLight,
+                        onClick = onOpenBank,
+                    )
+                    if (isAdmin) {
+                        HorizontalDivider(color = DarkPurpleBorder.copy(alpha = 0.45f), modifier = Modifier.padding(horizontal = 16.dp))
+                        ProfileActionRow(
+                            icon = Icons.Outlined.AdminPanelSettings,
+                            label = "لوحة الإدارة",
+                            subtitle = "إدارة المحتوى وغرفة المالك الذكية",
+                            tint = GoldHighlight,
+                            onClick = onOpenAdmin,
+                            testTag = "profile_admin_button",
+                        )
+                    }
+                    HorizontalDivider(color = DarkPurpleBorder.copy(alpha = 0.45f), modifier = Modifier.padding(horizontal = 16.dp))
+                    ProfileActionRow(
+                        icon = Icons.AutoMirrored.Rounded.Logout,
+                        label = stringResource(R.string.sign_out),
+                        subtitle = "الخروج الآمن من الحساب الحالي",
+                        tint = ErrorCrimson,
+                        onClick = onSignOut,
+                        testTag = "profile_sign_out_button",
                     )
                 }
-                HorizontalDivider(color = SoftAlabaster, modifier = Modifier.padding(horizontal = 16.dp))
-                ProfileActionRow(
-                    icon = Icons.AutoMirrored.Rounded.Logout,
-                    label = stringResource(R.string.sign_out),
-                    subtitle = "الخروج الآمن من الحساب الحالي",
-                    tint = ErrorCrimson,
-                    onClick = onSignOut,
-                    testTag = "profile_sign_out_button",
-                )
             }
-        }
 
-        Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(12.dp))
+        }
     }
 }
 
@@ -273,9 +290,9 @@ private fun ProfileActionRow(
     ) {
         Box(
             modifier = Modifier
-                .size(42.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(tint.copy(alpha = 0.12f)),
+                .size(44.dp)
+                .clip(RoundedCornerShape(13.dp))
+                .background(if (tint == ErrorCrimson) ErrorCrimson.copy(alpha = 0.16f) else DarkGlassElevated),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
@@ -289,7 +306,7 @@ private fun ProfileActionRow(
             Text(
                 text = label,
                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                color = NavyInk,
+                color = PurpleInk,
             )
             Text(
                 text = subtitle,
@@ -300,7 +317,7 @@ private fun ProfileActionRow(
         Icon(
             imageVector = Icons.Rounded.ChevronLeft,
             contentDescription = null,
-            tint = SlateMuted,
+            tint = GoldHighlight,
         )
     }
 }

@@ -26,14 +26,22 @@ import androidx.compose.material.icons.outlined.HelpOutline
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.rounded.Assignment
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Shuffle
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -50,22 +58,21 @@ import com.example.ui.components.EmptyStudyCard
 import com.example.ui.components.ErrorBlock
 import com.example.ui.components.LoadingBlock
 import com.example.ui.components.MetallicGoldButton
+import com.example.ui.components.RoyalGoldCard
+import com.example.ui.components.RoyalPageHeader
 import com.example.ui.components.TrackBadge
 import com.example.ui.components.TrackSelectorRow
 import com.example.ui.components.WhiteContentCard
-import com.example.ui.theme.GoldBorder
+import com.example.ui.theme.CosmicBackgroundBrush
+import com.example.ui.theme.DarkGlassCard
+import com.example.ui.theme.DarkGlassElevated
+import com.example.ui.theme.DarkPurpleBorder
 import com.example.ui.theme.GoldHighlight
-import com.example.ui.theme.GoldPillBrush
-import com.example.ui.theme.MutedTextOnNavy
-import com.example.ui.theme.NavyInk
-import com.example.ui.theme.OnGold
+import com.example.ui.theme.GoldLight
 import com.example.ui.theme.PureWhite
-import com.example.ui.theme.RoyalBackgroundBrush
-import com.example.ui.theme.RoyalNavyCard
-import com.example.ui.theme.RoyalNavyDeep
+import com.example.ui.theme.RoyalHeaderBrush
+import com.example.ui.theme.RoyalPurpleSoft
 import com.example.ui.theme.SlateMuted
-import com.example.ui.theme.SoftAlabaster
-import com.example.ui.theme.SubjectBlue
 
 @Composable
 fun ExamsScreen(
@@ -79,6 +86,7 @@ fun ExamsScreen(
     onSelectTrack: (StudyTrack) -> Unit,
     onSelectSubject: (String?) -> Unit,
     onStartExam: (Exam) -> Unit,
+    onStartCustomExam: (subject: Subject?, unitTitle: String?, lessonTitle: String?, durationMinutes: Int, questionCount: Int, randomize: Boolean) -> Unit = { _, _, _, _, _, _ -> },
     onSeedCurriculum: () -> Unit,
 ) {
     val allSubjects = (subjectsState as? UiState.Success)?.data.orEmpty()
@@ -86,6 +94,10 @@ fun ExamsScreen(
     val allQuestions = (questionsState as? UiState.Success)?.data.orEmpty()
 
     val trackSubjects = allSubjects.filter { it.track == selectedTrack.code && it.published }
+    val selectedSubject = trackSubjects.firstOrNull { it.id == selectedSubjectId }
+    val trackQuestions = allQuestions.filter {
+        it.published && it.track == selectedTrack.code && (selectedSubjectId == null || it.subjectId == selectedSubjectId)
+    }
     val filteredExams = allExams.filter { exam ->
         exam.track == selectedTrack.code &&
             exam.published &&
@@ -93,90 +105,204 @@ fun ExamsScreen(
     }
     val questionCounts = allQuestions.filter { it.published }.groupingBy { it.examId }.eachCount()
 
-    LazyColumn(
+    // Custom Exam Builder state
+    var selectedDuration by remember { mutableIntStateOf(20) }
+    var selectedCount by remember { mutableIntStateOf(10) }
+    var randomize by remember { mutableStateOf(true) }
+    var selectedUnit by remember(selectedSubjectId, selectedTrack) { mutableStateOf<String?>(null) }
+
+    val availableUnits = remember(trackQuestions) {
+        trackQuestions.map { it.unitTitle.ifBlank { it.topicTag } }.filter { it.isNotBlank() }.distinct().sorted()
+    }
+
+    Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(RoyalBackgroundBrush),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+            .background(CosmicBackgroundBrush),
     ) {
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    text = "الاختبارات الإلكترونية",
-                    style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
-                    color = GoldHighlight,
-                )
-                Text(
-                    text = "اختر الصف والمادة وابدأ اختباراً مؤقتاً بنمط الامتحان الرسمي",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MutedTextOnNavy,
+        RoyalPageHeader(
+            title = "الاختبارات الإلكترونية",
+            subtitle = "اختبار حسب المادة أو الوحدة أو شامل أو عشوائي مع ضبط الوقت",
+        )
+
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            item {
+                TrackSelectorRow(
+                    selectedTrack = selectedTrack,
+                    onSelectTrack = onSelectTrack,
                 )
             }
-        }
 
-        item {
-            TrackSelectorRow(
-                selectedTrack = selectedTrack,
-                onSelectTrack = onSelectTrack,
-            )
-        }
+            if (trackSubjects.isNotEmpty()) {
+                item {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        PurpleFilterChip(
+                            label = "جميع المواد",
+                            selected = selectedSubjectId == null,
+                            onClick = { onSelectSubject(null) },
+                        )
+                        trackSubjects.forEach { subj ->
+                            PurpleFilterChip(
+                                label = subj.nameAr,
+                                selected = selectedSubjectId == subj.id,
+                                onClick = { onSelectSubject(subj.id) },
+                            )
+                        }
+                    }
+                }
+            }
 
-        if (trackSubjects.isNotEmpty()) {
+            // Custom Exam Launcher (Comprehensive / Random / Unit / Configurable Timer)
             item {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                RoyalGoldCard(
+                    shape = RoundedCornerShape(22.dp),
+                    contentPadding = PaddingValues(16.dp),
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
-                    DarkFilterChip(
-                        label = "جميع المواد",
-                        selected = selectedSubjectId == null,
-                        onClick = { onSelectSubject(null) },
-                    )
-                    trackSubjects.forEach { subj ->
-                        DarkFilterChip(
-                            label = subj.nameAr,
-                            selected = selectedSubjectId == subj.id,
-                            onClick = { onSelectSubject(subj.id) },
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Icon(Icons.Rounded.Tune, contentDescription = null, tint = GoldHighlight)
+                            Text(
+                                text = "إنشاء اختبار مخصص من بنك الأسئلة",
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                color = GoldHighlight,
+                            )
+                        }
+                        Text(
+                            text = "الأسئلة المتاحة حالياً: ${trackQuestions.size} سؤال" +
+                                (selectedSubject?.let { " في ${it.nameAr}" } ?: " في ${selectedTrack.shortLabelAr}"),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = SlateMuted,
+                        )
+
+                        if (availableUnits.isNotEmpty()) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                PurpleFilterChip(
+                                    label = "كل الوحدات",
+                                    selected = selectedUnit == null,
+                                    onClick = { selectedUnit = null },
+                                )
+                                availableUnits.forEach { u ->
+                                    PurpleFilterChip(
+                                        label = u,
+                                        selected = selectedUnit == u,
+                                        onClick = { selectedUnit = u },
+                                    )
+                                }
+                            }
+                        }
+
+                        // Duration chips
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text("المدة:", style = MaterialTheme.typography.labelMedium, color = PureWhite)
+                            listOf(5, 10, 20, 30, 45).forEach { mins ->
+                                PurpleFilterChip(
+                                    label = "$mins د",
+                                    selected = selectedDuration == mins,
+                                    onClick = { selectedDuration = mins },
+                                )
+                            }
+                        }
+
+                        // Question count + Random toggle
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text("الأسئلة:", style = MaterialTheme.typography.labelMedium, color = PureWhite)
+                            listOf(5, 10, 20, 30).forEach { cnt ->
+                                PurpleFilterChip(
+                                    label = "$cnt",
+                                    selected = selectedCount == cnt,
+                                    onClick = { selectedCount = cnt },
+                                )
+                            }
+                            PurpleFilterChip(
+                                label = if (randomize) "عشوائي ✓" else "مرتّب",
+                                selected = randomize,
+                                onClick = { randomize = !randomize },
+                            )
+                        }
+
+                        MetallicGoldButton(
+                            text = if (randomize) "بدء اختبار عشوائي مؤقت" else "بدء الاختبار المخصص",
+                            icon = if (randomize) Icons.Rounded.Shuffle else Icons.Rounded.PlayArrow,
+                            enabled = trackQuestions.isNotEmpty(),
+                            onClick = {
+                                onStartCustomExam(
+                                    selectedSubject,
+                                    selectedUnit,
+                                    null,
+                                    selectedDuration,
+                                    selectedCount,
+                                    randomize,
+                                )
+                            },
+                            testTag = "start_custom_exam_button",
+                            modifier = Modifier.fillMaxWidth(),
                         )
                     }
                 }
             }
-        }
 
-        when {
-            examsState is UiState.Loading -> item { LoadingBlock() }
-            examsState is UiState.Error -> item { ErrorBlock(examsState.message) }
-            filteredExams.isEmpty() -> item {
-                EmptyStudyCard(
-                    title = stringResource(R.string.empty_catalog_title),
-                    message = if (isAdmin) {
-                        stringResource(R.string.empty_catalog_admin)
-                    } else {
-                        "لا توجد اختبارات منشورة لهذا الصف أو المادة حالياً."
-                    },
-                    actionLabel = if (isAdmin && allExams.isEmpty()) stringResource(R.string.seed_curriculum_btn) else null,
-                    onAction = if (isAdmin && allExams.isEmpty() && !isBusy) onSeedCurriculum else null,
-                )
+            when {
+                examsState is UiState.Loading -> item { LoadingBlock() }
+                examsState is UiState.Error -> item { ErrorBlock(examsState.message) }
+                filteredExams.isEmpty() -> item {
+                    EmptyStudyCard(
+                        title = stringResource(R.string.empty_catalog_title),
+                        message = if (isAdmin) {
+                            stringResource(R.string.empty_catalog_admin)
+                        } else {
+                            "لا توجد اختبارات رسمية منشورة لهذا الصف أو المادة حالياً."
+                        },
+                        actionLabel = if (isAdmin && allExams.isEmpty()) stringResource(R.string.seed_curriculum_btn) else null,
+                        onAction = if (isAdmin && allExams.isEmpty() && !isBusy) onSeedCurriculum else null,
+                    )
+                }
+                else -> items(filteredExams, key = { it.id }) { exam ->
+                    val count = questionCounts[exam.id] ?: 0
+                    ExamShowcaseCard(
+                        exam = exam,
+                        questionCount = count,
+                        onStart = { onStartExam(exam) },
+                    )
+                }
             }
-            else -> items(filteredExams, key = { it.id }) { exam ->
-                val count = questionCounts[exam.id] ?: 0
-                ExamShowcaseCard(
-                    exam = exam,
-                    questionCount = count,
-                    onStart = { onStartExam(exam) },
-                )
-            }
-        }
 
-        item { Spacer(Modifier.height(12.dp)) }
+            item { Spacer(Modifier.height(12.dp)) }
+        }
     }
 }
 
 @Composable
-private fun DarkFilterChip(
+private fun PurpleFilterChip(
     label: String,
     selected: Boolean,
     onClick: () -> Unit,
@@ -184,12 +310,14 @@ private fun DarkFilterChip(
     Box(
         modifier = Modifier
             .heightIn(min = 48.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .background(if (selected) GoldPillBrush else androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(RoyalNavyCard, RoyalNavyCard)))
+            .clip(RoundedCornerShape(14.dp))
+            .background(
+                if (selected) RoyalHeaderBrush else Brush.horizontalGradient(listOf(DarkGlassCard, DarkGlassElevated))
+            )
             .border(
-                width = 1.dp,
-                color = if (selected) GoldHighlight else GoldBorder.copy(alpha = 0.4f),
-                shape = RoundedCornerShape(12.dp),
+                width = if (selected) 1.4.dp else 1.dp,
+                color = if (selected) GoldLight else DarkPurpleBorder,
+                shape = RoundedCornerShape(14.dp),
             )
             .clickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 10.dp),
@@ -198,9 +326,9 @@ private fun DarkFilterChip(
         Text(
             text = label,
             style = MaterialTheme.typography.labelLarge.copy(
-                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
             ),
-            color = if (selected) OnGold else PureWhite,
+            color = if (selected) GoldHighlight else PureWhite,
         )
     }
 }
@@ -213,6 +341,7 @@ private fun ExamShowcaseCard(
 ) {
     WhiteContentCard(
         shape = RoundedCornerShape(22.dp),
+        glowingPurpleBorder = true,
         contentPadding = PaddingValues(20.dp),
         modifier = Modifier.fillMaxWidth(),
     ) {
@@ -223,15 +352,15 @@ private fun ExamShowcaseCard(
             Box(
                 modifier = Modifier
                     .size(58.dp)
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(SubjectBlue.copy(alpha = 0.12f))
-                    .border(1.dp, SubjectBlue.copy(alpha = 0.25f), RoundedCornerShape(16.dp)),
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(RoyalHeaderBrush)
+                    .border(1.2.dp, GoldLight.copy(alpha = 0.8f), RoundedCornerShape(18.dp)),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     imageVector = Icons.Rounded.Assignment,
                     contentDescription = null,
-                    tint = RoyalNavyDeep,
+                    tint = GoldHighlight,
                     modifier = Modifier.size(30.dp),
                 )
             }
@@ -241,7 +370,7 @@ private fun ExamShowcaseCard(
             Text(
                 text = exam.title,
                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                color = NavyInk,
+                color = PureWhite,
                 textAlign = TextAlign.Center,
             )
 
@@ -261,17 +390,17 @@ private fun ExamShowcaseCard(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                TrackBadge(exam.track, onLightSurface = true)
-                DifficultyBadge(exam.difficulty, lightSurface = true)
+                TrackBadge(exam.track)
+                DifficultyBadge(exam.difficulty)
                 if (exam.yearLabel.isNotBlank()) {
                     Surface(
-                        color = SoftAlabaster,
+                        color = RoyalPurpleSoft,
                         shape = RoundedCornerShape(8.dp),
                     ) {
                         Text(
                             text = exam.yearLabel,
                             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                            color = NavyInk,
+                            color = GoldHighlight,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                         )
                     }
@@ -288,28 +417,28 @@ private fun ExamShowcaseCard(
                     Icon(
                         imageVector = Icons.Outlined.HelpOutline,
                         contentDescription = null,
-                        tint = SlateMuted,
+                        tint = GoldHighlight,
                         modifier = Modifier.size(16.dp),
                     )
                     Spacer(Modifier.width(4.dp))
                     Text(
                         text = "$questionCount سؤال",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = NavyInk,
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                        color = PureWhite,
                     )
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
                         imageVector = Icons.Outlined.Schedule,
                         contentDescription = null,
-                        tint = SlateMuted,
+                        tint = GoldHighlight,
                         modifier = Modifier.size(16.dp),
                     )
                     Spacer(Modifier.width(4.dp))
                     Text(
                         text = "المدة: ${exam.durationMinutes} دقيقة",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = NavyInk,
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                        color = PureWhite,
                     )
                 }
             }

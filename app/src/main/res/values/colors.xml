@@ -1,10 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="royal_navy_deep">#FF031A3C</color>
-    <color name="royal_navy_primary">#FF081D45</color>
-    <color name="royal_navy_card">#FF0F2757</color>
-    <color name="metallic_gold">#FFD9A936</color>
-    <color name="metallic_gold_light">#FFF6D87A</color>
+    <color name="royal_purple_deep">#FF250055</color>
+    <color name="royal_purple_primary">#FF3E0080</color>
+    <color name="royal_purple_vivid">#FF6A0DAD</color>
+    <color name="lavender_surface">#FFF5F0FF</color>
+    <color name="metallic_gold">#FFE5B53B</color>
+    <color name="metallic_gold_light">#FFFFE07D</color>
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
 </resources>

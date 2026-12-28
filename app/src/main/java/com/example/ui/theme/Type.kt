@@ -8,6 +8,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.example.R
 
+val AlexandriaFontFamily = FontFamily(
+    Font(R.font.alexandria, FontWeight.Normal),
+    Font(R.font.alexandria, FontWeight.Medium),
+    Font(R.font.alexandria, FontWeight.SemiBold),
+    Font(R.font.alexandria, FontWeight.Bold),
+)
+
 val CairoFontFamily = FontFamily(
     Font(R.font.cairo, FontWeight.Normal),
     Font(R.font.cairo, FontWeight.Medium),
@@ -23,67 +30,67 @@ val TajawalFontFamily = FontFamily(
 
 val Typography = Typography(
     displayLarge = TextStyle(
-        fontFamily = CairoFontFamily,
+        fontFamily = AlexandriaFontFamily,
         fontWeight = FontWeight.Bold,
         fontSize = 36.sp,
         lineHeight = 44.sp,
     ),
     displayMedium = TextStyle(
-        fontFamily = CairoFontFamily,
+        fontFamily = AlexandriaFontFamily,
         fontWeight = FontWeight.Bold,
         fontSize = 30.sp,
         lineHeight = 38.sp,
     ),
     headlineLarge = TextStyle(
-        fontFamily = CairoFontFamily,
+        fontFamily = AlexandriaFontFamily,
         fontWeight = FontWeight.Bold,
         fontSize = 26.sp,
         lineHeight = 34.sp,
     ),
     headlineMedium = TextStyle(
-        fontFamily = CairoFontFamily,
+        fontFamily = AlexandriaFontFamily,
         fontWeight = FontWeight.Bold,
         fontSize = 22.sp,
         lineHeight = 30.sp,
     ),
     headlineSmall = TextStyle(
-        fontFamily = CairoFontFamily,
+        fontFamily = AlexandriaFontFamily,
         fontWeight = FontWeight.SemiBold,
         fontSize = 19.sp,
         lineHeight = 27.sp,
     ),
     titleLarge = TextStyle(
-        fontFamily = CairoFontFamily,
+        fontFamily = AlexandriaFontFamily,
         fontWeight = FontWeight.Bold,
         fontSize = 18.sp,
         lineHeight = 26.sp,
     ),
     titleMedium = TextStyle(
-        fontFamily = CairoFontFamily,
+        fontFamily = AlexandriaFontFamily,
         fontWeight = FontWeight.SemiBold,
         fontSize = 16.sp,
         lineHeight = 24.sp,
     ),
     titleSmall = TextStyle(
-        fontFamily = CairoFontFamily,
+        fontFamily = AlexandriaFontFamily,
         fontWeight = FontWeight.SemiBold,
         fontSize = 14.sp,
         lineHeight = 20.sp,
     ),
     bodyLarge = TextStyle(
-        fontFamily = TajawalFontFamily,
+        fontFamily = CairoFontFamily,
         fontWeight = FontWeight.Normal,
         fontSize = 16.sp,
         lineHeight = 25.sp,
     ),
     bodyMedium = TextStyle(
-        fontFamily = TajawalFontFamily,
+        fontFamily = CairoFontFamily,
         fontWeight = FontWeight.Normal,
         fontSize = 14.sp,
         lineHeight = 22.sp,
     ),
     bodySmall = TextStyle(
-        fontFamily = TajawalFontFamily,
+        fontFamily = CairoFontFamily,
         fontWeight = FontWeight.Normal,
         fontSize = 12.sp,
         lineHeight = 18.sp,
@@ -101,7 +108,7 @@ val Typography = Typography(
         lineHeight = 16.sp,
     ),
     labelSmall = TextStyle(
-        fontFamily = TajawalFontFamily,
+        fontFamily = CairoFontFamily,
         fontWeight = FontWeight.Medium,
         fontSize = 11.sp,
         lineHeight = 15.sp,

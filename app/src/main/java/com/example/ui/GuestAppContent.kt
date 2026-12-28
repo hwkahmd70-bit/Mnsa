@@ -25,22 +25,25 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Analytics
+import androidx.compose.material.icons.outlined.AutoStories
+import androidx.compose.material.icons.outlined.EmojiEvents
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Quiz
-import androidx.compose.material.icons.outlined.Analytics
+import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material.icons.rounded.Analytics
+import androidx.compose.material.icons.rounded.AutoStories
+import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Quiz
+import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.NavigationRailItemDefaults
@@ -77,23 +80,30 @@ import com.example.data.Subject
 import com.example.data.SyrianSeedData
 import com.example.data.UiState
 import com.example.data.UserProfile
+import com.example.ui.components.ReferenceBottomNavBar
+import com.example.ui.screens.ChallengesScreen
 import com.example.ui.screens.ExamResultScreen
 import com.example.ui.screens.ExamRunnerScreen
 import com.example.ui.screens.ExamsScreen
 import com.example.ui.screens.HomeScreen
+import com.example.ui.screens.LibraryScreen
 import com.example.ui.screens.ProfileScreen
 import com.example.ui.screens.QuestionBankScreen
 import com.example.ui.screens.StatsScreen
+import com.example.ui.screens.StudentAiTutorScreen
+import com.example.ui.screens.StudyRoomsScreen
+import com.example.ui.screens.SubjectDetailScreen
 import com.example.ui.screens.SubjectsScreen
 import com.example.ui.theme.GoldBorder
 import com.example.ui.theme.GoldHighlight
-import com.example.ui.theme.GoldPrimary
+import com.example.ui.theme.LightLavenderBackgroundBrush
 import com.example.ui.theme.MutedTextOnNavy
-import com.example.ui.theme.OnGold
-import com.example.ui.theme.RoyalBackgroundBrush
-import com.example.ui.theme.RoyalNavyCard
-import com.example.ui.theme.RoyalNavyDeep
-import com.example.ui.theme.RoyalNavyMidnight
+import com.example.ui.theme.PureWhite
+import com.example.ui.theme.RoyalPurpleDark
+import com.example.ui.theme.RoyalPurpleDeep
+import com.example.ui.theme.RoyalPurplePillBg
+import com.example.ui.theme.RoyalPurplePrimary
+import com.example.ui.theme.SoftAlabaster
 import com.example.ui.theme.SoftTextOnNavy
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -168,6 +178,10 @@ fun GuestAppContent(
 
     var selectedExamSubjectId by remember { mutableStateOf<String?>(null) }
     var selectedBankSubjectId by remember { mutableStateOf<String?>(null) }
+    var detailSubject by remember { mutableStateOf<Subject?>(null) }
+    var tutorSubjectName by remember { mutableStateOf<String?>(null) }
+    var tutorInitialPrompt by remember { mutableStateOf<String?>(null) }
+    val guestTutorVm = remember { StudentAiTutorViewModel(aiRepo = null, userId = null) }
     var attempts by remember { mutableStateOf<List<ExamAttempt>>(emptyList()) }
     var bookmarks by remember { mutableStateOf<List<Bookmark>>(emptyList()) }
     var activeSession by remember { mutableStateOf<ActiveExamSession?>(null) }
@@ -178,6 +192,21 @@ fun GuestAppContent(
 
     val showMessage: (String) -> Unit = { msg ->
         scope.launch { snackbarHostState.showSnackbar(msg) }
+    }
+
+    val toggleBookmarkLocal: (Question) -> Unit = { q ->
+        bookmarks = if (bookmarks.any { it.questionId == q.id }) {
+            bookmarks.filterNot { it.questionId == q.id }
+        } else {
+            bookmarks + Bookmark(
+                id = q.id,
+                questionId = q.id,
+                subjectId = q.subjectId,
+                subjectName = q.subjectName,
+                track = q.track,
+                questionText = q.text,
+            )
+        }
     }
 
     // Countdown timer while a guest exam session is active
@@ -369,9 +398,12 @@ fun GuestAppContent(
         return
     }
 
-    val bottomDestinations = remember {
+    val railDestinations = remember {
         listOf(
             GuestNavDestination(AppTab.HOME, R.string.nav_home, Icons.Rounded.Home, Icons.Outlined.Home),
+            GuestNavDestination(AppTab.LIBRARY, R.string.nav_library, Icons.Rounded.AutoStories, Icons.Outlined.AutoStories),
+            GuestNavDestination(AppTab.STUDY_ROOMS, R.string.nav_study_rooms, Icons.Rounded.Timer, Icons.Outlined.Timer),
+            GuestNavDestination(AppTab.CHALLENGES, R.string.nav_challenges, Icons.Rounded.EmojiEvents, Icons.Outlined.EmojiEvents),
             GuestNavDestination(AppTab.SUBJECTS, R.string.nav_subjects, Icons.Rounded.MenuBook, Icons.Outlined.MenuBook),
             GuestNavDestination(AppTab.EXAMS, R.string.nav_exams, Icons.Rounded.Quiz, Icons.Outlined.Quiz),
             GuestNavDestination(AppTab.STATS, R.string.nav_stats, Icons.Rounded.Analytics, Icons.Outlined.Analytics),
@@ -379,65 +411,31 @@ fun GuestAppContent(
         )
     }
 
-    val railDestinations = remember(bottomDestinations) {
-        bottomDestinations + GuestNavDestination(AppTab.BANK, R.string.nav_bank, Icons.Rounded.MenuBook, Icons.Outlined.MenuBook)
-    }
-
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val useRail = maxWidth >= 700.dp
 
         Scaffold(
-            containerColor = RoyalNavyDeep,
+            containerColor = SoftAlabaster,
             contentWindowInsets = WindowInsets.safeDrawing,
             snackbarHost = { SnackbarHost(snackbarHostState) },
             bottomBar = {
                 if (!useRail) {
-                    NavigationBar(
-                        containerColor = RoyalNavyMidnight,
-                        tonalElevation = 8.dp,
-                    ) {
-                        bottomDestinations.forEach { dest ->
-                            val selected = activeTab == dest.tab
-                            NavigationBarItem(
-                                selected = selected,
-                                onClick = { activeTab = dest.tab },
-                                colors = NavigationBarItemDefaults.colors(
-                                    selectedIconColor = OnGold,
-                                    selectedTextColor = GoldHighlight,
-                                    indicatorColor = GoldPrimary,
-                                    unselectedIconColor = MutedTextOnNavy,
-                                    unselectedTextColor = MutedTextOnNavy,
-                                ),
-                                icon = {
-                                    Icon(
-                                        imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
-                                        contentDescription = stringResource(dest.labelRes),
-                                    )
-                                },
-                                label = {
-                                    Text(
-                                        text = stringResource(dest.labelRes),
-                                        style = MaterialTheme.typography.labelSmall.copy(
-                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                        ),
-                                        maxLines = 1,
-                                    )
-                                },
-                            )
-                        }
-                    }
+                    ReferenceBottomNavBar(
+                        activeTab = activeTab,
+                        onSelectTab = { activeTab = it },
+                    )
                 }
             },
         ) { innerPadding ->
             Row(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(RoyalBackgroundBrush)
+                    .background(LightLavenderBackgroundBrush)
                     .padding(innerPadding),
             ) {
                 if (useRail) {
                     NavigationRail(
-                        containerColor = RoyalNavyMidnight,
+                        containerColor = RoyalPurpleDeep,
                         modifier = Modifier.fillMaxHeight(),
                     ) {
                         railDestinations.forEach { dest ->
@@ -446,10 +444,10 @@ fun GuestAppContent(
                                 selected = selected,
                                 onClick = { activeTab = dest.tab },
                                 colors = NavigationRailItemDefaults.colors(
-                                    selectedIconColor = OnGold,
+                                    selectedIconColor = GoldHighlight,
                                     selectedTextColor = GoldHighlight,
-                                    indicatorColor = GoldPrimary,
-                                    unselectedIconColor = MutedTextOnNavy,
+                                    indicatorColor = RoyalPurpleDark,
+                                    unselectedIconColor = PureWhite.copy(alpha = 0.78f),
                                     unselectedTextColor = MutedTextOnNavy,
                                 ),
                                 icon = {
@@ -468,10 +466,10 @@ fun GuestAppContent(
                     modifier = Modifier.fillMaxSize(),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    // Subtle, honest Guest mode banner with direct Google Sign-In upgrade action
+                    // Subtle, honest Guest mode banner styled in Royal Purple & Gold
                     Surface(
-                        color = RoyalNavyCard,
-                        border = BorderStroke(0.5.dp, GoldBorder.copy(alpha = 0.55f)),
+                        color = RoyalPurpleDark,
+                        border = BorderStroke(0.6.dp, GoldBorder.copy(alpha = 0.65f)),
                         shape = RoundedCornerShape(bottomStart = 14.dp, bottomEnd = 14.dp),
                         modifier = Modifier
                             .fillMaxWidth()
@@ -481,7 +479,7 @@ fun GuestAppContent(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 14.dp, vertical = 4.dp),
+                                .padding(horizontal = 14.dp, vertical = 2.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
@@ -550,11 +548,42 @@ fun GuestAppContent(
                                         selectedExamSubjectId = subjectId
                                         activeTab = AppTab.EXAMS
                                     },
+                                    onOpenBankTab = { activeTab = AppTab.BANK },
                                     onOpenStatsTab = { activeTab = AppTab.STATS },
+                                    onOpenChallengesTab = { activeTab = AppTab.CHALLENGES },
                                     onOpenProfileTab = { activeTab = AppTab.PROFILE },
                                     onOpenAdminTab = {},
+                                    onOpenSubjectDetail = { subj ->
+                                        detailSubject = subj
+                                        activeTab = AppTab.SUBJECT_DETAIL
+                                    },
+                                    onOpenStudentAiTutor = {
+                                        tutorSubjectName = null
+                                        tutorInitialPrompt = null
+                                        activeTab = AppTab.STUDENT_AI_TUTOR
+                                    },
                                     onSeedCurriculum = {},
                                     onSignOut = onExitGuestMode,
+                                )
+                                AppTab.LIBRARY -> LibraryScreen(
+                                    subjectsState = subjectsState,
+                                    questionsState = questionsState,
+                                    bookmarksState = bookmarksState,
+                                    selectedTrack = selectedTrack,
+                                    onOpenSubjectExams = { subjectId ->
+                                        selectedExamSubjectId = subjectId
+                                        activeTab = AppTab.EXAMS
+                                    },
+                                    onOpenQuestionBank = { activeTab = AppTab.BANK },
+                                    onToggleBookmark = toggleBookmarkLocal,
+                                )
+                                AppTab.STUDY_ROOMS -> StudyRoomsScreen(
+                                    onStartQuickQuiz = startQuickPractice,
+                                )
+                                AppTab.CHALLENGES -> ChallengesScreen(
+                                    profileState = profileState,
+                                    attemptsState = attemptsState,
+                                    onStartChallenge = startQuickPractice,
                                 )
                                 AppTab.SUBJECTS -> SubjectsScreen(
                                     subjectsState = subjectsState,
@@ -571,7 +600,48 @@ fun GuestAppContent(
                                         selectedExamSubjectId = subjectId
                                         activeTab = AppTab.EXAMS
                                     },
+                                    onOpenSubjectDetail = { subj ->
+                                        detailSubject = subj
+                                        activeTab = AppTab.SUBJECT_DETAIL
+                                    },
                                     onSeedCurriculum = {},
+                                )
+                                AppTab.SUBJECT_DETAIL -> {
+                                    val subj = detailSubject
+                                    if (subj != null) {
+                                        SubjectDetailScreen(
+                                            subject = subj,
+                                            units = emptyList(),
+                                            lessons = emptyList(),
+                                            exams = exams,
+                                            questions = questions,
+                                            onBack = { activeTab = AppTab.SUBJECTS },
+                                            onOpenExams = {
+                                                selectedExamSubjectId = subj.id
+                                                activeTab = AppTab.EXAMS
+                                            },
+                                            onOpenBank = {
+                                                selectedBankSubjectId = subj.id
+                                                activeTab = AppTab.BANK
+                                            },
+                                            onStartPractice = startQuickPractice,
+                                            onStartExam = startExam,
+                                            onAskAiTutor = { prompt ->
+                                                tutorSubjectName = subj.nameAr
+                                                tutorInitialPrompt = prompt
+                                                activeTab = AppTab.STUDENT_AI_TUTOR
+                                            },
+                                        )
+                                    } else {
+                                        activeTab = AppTab.SUBJECTS
+                                    }
+                                }
+                                AppTab.STUDENT_AI_TUTOR -> StudentAiTutorScreen(
+                                    tutorViewModel = guestTutorVm,
+                                    selectedTrack = selectedTrack,
+                                    contextSubjectName = tutorSubjectName,
+                                    initialPrompt = tutorInitialPrompt,
+                                    onBack = { activeTab = AppTab.HOME },
                                 )
                                 AppTab.EXAMS -> ExamsScreen(
                                     subjectsState = subjectsState,
@@ -587,6 +657,33 @@ fun GuestAppContent(
                                     },
                                     onSelectSubject = { selectedExamSubjectId = it },
                                     onStartExam = startExam,
+                                    onStartCustomExam = { subj, unit, lesson, mins, count, randomize ->
+                                        val basePool = questions.filter { q ->
+                                            q.published &&
+                                                q.track == selectedTrack.code &&
+                                                (subj == null || q.subjectId == subj.id) &&
+                                                (unit.isNullOrBlank() || q.unitTitle.equals(unit, ignoreCase = true) || q.topicTag.contains(unit.take(8), ignoreCase = true)) &&
+                                                (lesson.isNullOrBlank() || q.lessonTitle.equals(lesson, ignoreCase = true) || q.topicTag.contains(lesson.take(6), ignoreCase = true))
+                                        }
+                                        val pool = (if (randomize) basePool.shuffled() else basePool).take(count.coerceIn(1, 100))
+                                        if (pool.isEmpty()) {
+                                            showMessage("لا توجد أسئلة متاحة مطابقة للخيارات المحددة.")
+                                        } else {
+                                            val secs = (mins.coerceIn(1, 180) * 60)
+                                            examResult = null
+                                            activeSession = ActiveExamSession(
+                                                examId = "guest_custom_${subj?.id ?: selectedTrack.code}",
+                                                title = subj?.let { "اختبار مخصص: ${it.nameAr}" } ?: "اختبار شامل: ${selectedTrack.shortLabelAr}",
+                                                subjectId = subj?.id ?: "general",
+                                                subjectName = subj?.nameAr ?: "شامل",
+                                                track = selectedTrack,
+                                                mode = if (randomize) "practice" else "timed",
+                                                questions = pool,
+                                                totalSeconds = secs,
+                                                remainingSeconds = secs,
+                                            )
+                                        }
+                                    },
                                     onSeedCurriculum = {},
                                 )
                                 AppTab.BANK -> QuestionBankScreen(
@@ -600,20 +697,7 @@ fun GuestAppContent(
                                         selectedBankSubjectId = null
                                     },
                                     onSelectSubject = { selectedBankSubjectId = it },
-                                    onToggleBookmark = { q ->
-                                        bookmarks = if (bookmarks.any { it.questionId == q.id }) {
-                                            bookmarks.filterNot { it.questionId == q.id }
-                                        } else {
-                                            bookmarks + Bookmark(
-                                                id = q.id,
-                                                questionId = q.id,
-                                                subjectId = q.subjectId,
-                                                subjectName = q.subjectName,
-                                                track = q.track,
-                                                questionText = q.text,
-                                            )
-                                        }
-                                    },
+                                    onToggleBookmark = toggleBookmarkLocal,
                                 )
                                 AppTab.STATS -> StatsScreen(
                                     profileState = profileState,
@@ -622,7 +706,7 @@ fun GuestAppContent(
                                         attempts = attempts.filterNot { it.id == id }
                                     },
                                 )
-                                AppTab.PROFILE, AppTab.ADMIN -> ProfileScreen(
+                                AppTab.PROFILE, AppTab.ADMIN, AppTab.OWNER_AI_ROOM -> ProfileScreen(
                                     displayName = guestLabel,
                                     email = "وضع الزائر — بدون حفظ سحابي",
                                     profileState = profileState,
@@ -631,6 +715,7 @@ fun GuestAppContent(
                                     onSelectTrack = { selectedTrackCode = it.code },
                                     onOpenStats = { activeTab = AppTab.STATS },
                                     onOpenBank = { activeTab = AppTab.BANK },
+                                    onOpenLibrary = { activeTab = AppTab.LIBRARY },
                                     onOpenAdmin = {},
                                     onSignOut = onExitGuestMode,
                                 )

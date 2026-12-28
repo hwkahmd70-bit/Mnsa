@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -14,41 +15,49 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.Logout
-import androidx.compose.material.icons.outlined.AdminPanelSettings
-import androidx.compose.material.icons.outlined.LocalFireDepartment
-import androidx.compose.material.icons.outlined.Quiz
-import androidx.compose.material.icons.outlined.Schedule
-import androidx.compose.material.icons.outlined.Verified
-import androidx.compose.material.icons.rounded.Assignment
+import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.QrCode2
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.rounded.BarChart
-import androidx.compose.material.icons.rounded.Biotech
-import androidx.compose.material.icons.rounded.HistoryEdu
-import androidx.compose.material.icons.rounded.MenuBook
-import androidx.compose.material.icons.rounded.Person
-import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.ChevronLeft
+import androidx.compose.material.icons.rounded.EmojiEvents
+import androidx.compose.material.icons.rounded.LibraryBooks
+import androidx.compose.material.icons.rounded.Memory
+import androidx.compose.material.icons.rounded.QrCode2
 import androidx.compose.material.icons.rounded.School
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalInspectionMode
@@ -67,32 +76,40 @@ import com.example.data.StudyTrack
 import com.example.data.Subject
 import com.example.data.UiState
 import com.example.data.UserProfile
-import com.example.ui.components.DifficultyBadge
 import com.example.ui.components.EmptyStudyCard
 import com.example.ui.components.ErrorBlock
-import com.example.ui.components.GoldPillBadge
+import com.example.ui.components.LavenderQuickPill
 import com.example.ui.components.LoadingBlock
-import com.example.ui.components.MetallicGoldButton
-import com.example.ui.components.RoyalGoldCard
-import com.example.ui.components.RoyalSectionHeader
 import com.example.ui.components.SubjectIconTile
-import com.example.ui.components.TrackBadge
-import com.example.ui.components.WhiteContentCard
+import com.example.ui.components.TrackSelectorRow
+import com.example.ui.theme.CosmicBackgroundBrush
+import com.example.ui.theme.DarkGlassCard
+import com.example.ui.theme.DarkGlassElevated
+import com.example.ui.theme.DarkGlassSurface
+import com.example.ui.theme.DarkPurpleBorder
 import com.example.ui.theme.GoldBorder
+import com.example.ui.theme.GoldDeep
 import com.example.ui.theme.GoldHighlight
 import com.example.ui.theme.GoldLight
+import com.example.ui.theme.GoldMetallicBrush
 import com.example.ui.theme.GoldPrimary
-import com.example.ui.theme.MutedTextOnNavy
-import com.example.ui.theme.NavyInk
+import com.example.ui.theme.OnGold
 import com.example.ui.theme.PureWhite
-import com.example.ui.theme.RoyalBackgroundBrush
-import com.example.ui.theme.RoyalNavyCard
-import com.example.ui.theme.RoyalNavyDeep
-import com.example.ui.theme.RoyalNavyElevated
+import com.example.ui.theme.PurpleGlowBorderBrush
+import com.example.ui.theme.RoyalPillHeaderBrush
+import com.example.ui.theme.RoyalPurpleDeep
+import com.example.ui.theme.RoyalPurpleGlow
 import com.example.ui.theme.SlateMuted
-import com.example.ui.theme.SoftTextOnNavy
-import com.example.ui.theme.SubjectBlue
 
+/**
+ * Unified Dark Mode reproduction of the attached Royal Purple & Gold Home reference:
+ * - Curved cosmic purple hero header with bookshelf backdrop, gold swoosh ribbons, open-book+star emblem,
+ *   metallic title, tagline, student greeting, and circular glass Settings + QR buttons
+ * - 3 floating dark-glass cards overlapping the bottom curve:
+ *   Right: مراجعة اليوم | Center: المساعد الذكي (AI chip) | Left: اللوحة الأولى (trophy with golden laurels)
+ * - Overlapping purple "موادك الدراسية" pill above subject rows with real counts & circular ChevronLeft button
+ * - 3 bottom quick-action pills: بنك الأسئلة / الإحصائيات / التحديات
+ */
 @Composable
 fun HomeScreen(
     profileState: UiState<UserProfile?>,
@@ -107,242 +124,130 @@ fun HomeScreen(
     onStartExam: (Exam) -> Unit,
     onOpenSubjectsTab: () -> Unit,
     onOpenExamsTab: (String?) -> Unit,
+    onOpenBankTab: () -> Unit = {},
     onOpenStatsTab: () -> Unit,
+    onOpenChallengesTab: () -> Unit = {},
     onOpenProfileTab: () -> Unit,
     onOpenAdminTab: () -> Unit,
+    onOpenSubjectDetail: (Subject) -> Unit = { onOpenExamsTab(it.id) },
+    onOpenStudentAiTutor: () -> Unit = {},
     onSeedCurriculum: () -> Unit,
     onSignOut: () -> Unit,
 ) {
-    val profile = (profileState as? UiState.Success)?.data
     val allSubjects = (subjectsState as? UiState.Success)?.data.orEmpty()
     val allExams = (examsState as? UiState.Success)?.data.orEmpty()
     val allQuestions = (questionsState as? UiState.Success)?.data.orEmpty()
+    val profile = (profileState as? UiState.Success)?.data
 
     val trackSubjects = allSubjects.filter { it.track == selectedTrack.code && it.published }
     val trackExams = allExams.filter { it.track == selectedTrack.code && it.published }
-    val examQuestionCounts = allQuestions.filter { it.published }.groupingBy { it.examId }.eachCount()
+    val questionCountsBySubject = allQuestions.filter { it.published }.groupingBy { it.subjectId }.eachCount()
+
+    var showQrDialog by remember { mutableStateOf(false) }
+
+    val featuredExam = trackExams.firstOrNull()
+    val studentName = profile?.displayName?.takeIf { it.isNotBlank() }
 
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
-            .background(RoyalBackgroundBrush),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp),
+            .background(CosmicBackgroundBrush),
+        contentPadding = PaddingValues(bottom = 22.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        // Royal Navy Header Bar
+        // 1. Curved Royal Purple Hero Banner with 3 floating dark-glass cards overlapping bottom edge
         item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
+            Box(modifier = Modifier.fillMaxWidth()) {
+                ReferencePurpleHeroHeader(
+                    studentGreeting = studentName?.let { "أهلاً، $it • ${selectedTrack.shortLabelAr}" },
+                    onOpenSettings = onOpenProfileTab,
+                    onOpenQr = { showQrDialog = true },
+                )
+
+                // 3 Floating Cards matching the Home Reference (RTL order: Right -> Center -> Left)
                 Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp)
+                        .padding(top = 158.dp),
+                    horizontalArrangement = Arrangement.spacedBy(9.dp),
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(44.dp)
-                            .clip(CircleShape)
-                            .background(RoyalNavyCard)
-                            .border(1.2.dp, GoldBorder.copy(alpha = 0.7f), CircleShape),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        val preview = if (LocalInspectionMode.current) painterResource(R.drawable.ic_syrian_exams_fg) else null
-                        if (LocalInspectionMode.current && preview != null) {
-                            Image(
-                                painter = preview,
-                                contentDescription = stringResource(R.string.cd_app_illustration),
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier.fillMaxSize(),
-                            )
-                        } else {
-                            AsyncImage(
-                                model = R.drawable.ic_syrian_exams_fg,
-                                contentDescription = stringResource(R.string.cd_app_illustration),
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier.fillMaxSize(),
-                            )
-                        }
-                    }
-                    Column {
-                        Text(
-                            text = stringResource(R.string.app_name),
-                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                            color = PureWhite,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        val greetingName = profile?.displayName?.takeIf { it.isNotBlank() }?.substringBefore(" ")
-                        Text(
-                            text = if (greetingName != null) "أهلاً بك يا $greetingName" else selectedTrack.labelAr,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = GoldLight,
-                        )
-                    }
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (isAdmin) {
-                        IconButton(
-                            onClick = onOpenAdminTab,
-                            modifier = Modifier.testTag("home_admin_shortcut"),
-                        ) {
+                    // Right in RTL: مراجعة اليوم
+                    FloatingHeroCard(
+                        title = "مراجعة\nاليوم",
+                        subtitle = null,
+                        onClick = { if (!isBusy) onStartQuickPractice() },
+                        testTag = "quick_practice_button",
+                        modifier = Modifier.weight(1f),
+                        iconContent = {
                             Icon(
-                                imageVector = Icons.Outlined.AdminPanelSettings,
-                                contentDescription = stringResource(R.string.nav_admin),
+                                imageVector = Icons.Rounded.CalendarMonth,
+                                contentDescription = null,
                                 tint = GoldHighlight,
+                                modifier = Modifier.size(30.dp),
                             )
-                        }
-                    }
-                    IconButton(
-                        onClick = onSignOut,
-                        modifier = Modifier.testTag("sign_out_button"),
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.Logout,
-                            contentDescription = stringResource(R.string.cd_sign_out),
-                            tint = SoftTextOnNavy,
-                        )
-                    }
+                        },
+                    )
+
+                    // Center: المساعد الذكي (AI Chip)
+                    FloatingHeroCard(
+                        title = "المساعد الذكي",
+                        subtitle = "اسأل وتعلم ...",
+                        onClick = onOpenStudentAiTutor,
+                        testTag = "home_student_ai_tutor_button",
+                        modifier = Modifier.weight(1.08f),
+                        iconContent = {
+                            Box(
+                                modifier = Modifier
+                                    .size(34.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(RoyalPillHeaderBrush)
+                                    .border(1.2.dp, GoldLight, RoundedCornerShape(10.dp)),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Memory,
+                                    contentDescription = "المساعد الذكي",
+                                    tint = GoldHighlight,
+                                    modifier = Modifier.size(22.dp),
+                                )
+                            }
+                        },
+                    )
+
+                    // Left in RTL: اللوحة الأولى / Featured Exam with Trophy & Laurels
+                    FloatingHeroCard(
+                        title = "اللوحة الأولى",
+                        subtitle = featuredExam?.subjectName ?: "التحديات والإنجاز",
+                        onClick = {
+                            if (featuredExam != null) onStartExam(featuredExam)
+                            else onOpenChallengesTab()
+                        },
+                        testTag = "home_featured_trophy_card",
+                        modifier = Modifier.weight(1.04f),
+                        iconContent = {
+                            TrophyWithLaurelsIcon()
+                        },
+                    )
                 }
             }
         }
 
-        // Luxury Hero Banner ("مستقبلك يبدأ من هنا")
+        // Track Selector pills (التاسع / العلمي / الأدبي)
         item {
-            HeroBannerCard(
-                trackLabel = selectedTrack.labelAr,
-                isBusy = isBusy,
-                onStartQuickPractice = onStartQuickPractice,
+            TrackSelectorRow(
+                selectedTrack = selectedTrack,
+                onSelectTrack = onSelectTrack,
+                modifier = Modifier.padding(horizontal = 14.dp),
             )
         }
 
-        // 2×2 Dark Navy Gold-Bordered Quick Action Grid (matching reference image)
+        // 2. Main "موادك الدراسية" Dark Glass Card with overlapping Royal Purple Pill Header
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    QuickActionTile(
-                        icon = Icons.Rounded.MenuBook,
-                        title = stringResource(R.string.quick_subjects),
-                        subtitle = "${trackSubjects.size} مواد",
-                        onClick = onOpenSubjectsTab,
-                        testTag = "quick_subjects_tile",
-                        modifier = Modifier.weight(1f),
-                    )
-                    QuickActionTile(
-                        icon = Icons.Rounded.Assignment,
-                        title = stringResource(R.string.quick_exams),
-                        subtitle = "${trackExams.size} اختبارات",
-                        onClick = { onOpenExamsTab(null) },
-                        testTag = "quick_exams_tile",
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    QuickActionTile(
-                        icon = Icons.Rounded.BarChart,
-                        title = stringResource(R.string.quick_results),
-                        subtitle = "${profile?.totalExamsTaken ?: 0} محاولة",
-                        onClick = onOpenStatsTab,
-                        testTag = "quick_results_tile",
-                        modifier = Modifier.weight(1f),
-                    )
-                    QuickActionTile(
-                        icon = Icons.Rounded.Person,
-                        title = stringResource(R.string.quick_profile),
-                        subtitle = selectedTrack.shortLabelAr,
-                        onClick = onOpenProfileTab,
-                        testTag = "quick_profile_tile",
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-            }
-        }
-
-        // Grade Sections ("أقسام الصفوف") matching reference cards
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                RoyalSectionHeader(
-                    title = stringResource(R.string.section_grades),
-                    actionLabel = "المواد",
-                    onAction = onOpenSubjectsTab,
-                )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    GradeSectionCard(
-                        track = StudyTrack.BAC_SCI,
-                        icon = Icons.Rounded.Biotech,
-                        selected = selectedTrack == StudyTrack.BAC_SCI,
-                        accent = SubjectBlue,
-                        onClick = { onSelectTrack(StudyTrack.BAC_SCI) },
-                        modifier = Modifier.weight(1f),
-                    )
-                    GradeSectionCard(
-                        track = StudyTrack.BAC_LIT,
-                        icon = Icons.Rounded.HistoryEdu,
-                        selected = selectedTrack == StudyTrack.BAC_LIT,
-                        accent = GoldPrimary,
-                        onClick = { onSelectTrack(StudyTrack.BAC_LIT) },
-                        modifier = Modifier.weight(1f),
-                    )
-                    GradeSectionCard(
-                        track = StudyTrack.GRADE_9,
-                        icon = Icons.Rounded.School,
-                        selected = selectedTrack == StudyTrack.GRADE_9,
-                        accent = GoldLight,
-                        onClick = { onSelectTrack(StudyTrack.GRADE_9) },
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-            }
-        }
-
-        // Real Student KPI Strip
-        item {
-            RoyalGoldCard(contentPadding = PaddingValues(vertical = 14.dp, horizontal = 10.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceEvenly,
-                ) {
-                    KpiStatItem(
-                        icon = Icons.Outlined.Quiz,
-                        value = "${profile?.totalExamsTaken ?: 0}",
-                        label = stringResource(R.string.stat_exams),
-                    )
-                    KpiStatItem(
-                        icon = Icons.Outlined.Verified,
-                        value = "${profile?.accuracyPercent ?: 0}%",
-                        label = stringResource(R.string.stat_accuracy),
-                    )
-                    KpiStatItem(
-                        icon = Icons.Outlined.LocalFireDepartment,
-                        value = "${profile?.bestScorePercent ?: 0}%",
-                        label = stringResource(R.string.stat_best),
-                    )
-                }
-            }
-        }
-
-        when {
-            subjectsState is UiState.Loading || examsState is UiState.Loading -> {
-                item { LoadingBlock() }
-            }
-            subjectsState is UiState.Error -> {
-                item { ErrorBlock(subjectsState.message) }
-            }
-            examsState is UiState.Error -> {
-                item { ErrorBlock(examsState.message) }
-            }
-            allSubjects.isEmpty() -> {
-                item {
+            when {
+                subjectsState is UiState.Loading -> Box(Modifier.padding(horizontal = 14.dp)) { LoadingBlock() }
+                subjectsState is UiState.Error -> Box(Modifier.padding(horizontal = 14.dp)) { ErrorBlock(subjectsState.message) }
+                allSubjects.isEmpty() -> Box(Modifier.padding(horizontal = 14.dp)) {
                     EmptyStudyCard(
                         title = stringResource(R.string.empty_catalog_title),
                         message = if (isAdmin) {
@@ -354,371 +259,606 @@ fun HomeScreen(
                         onAction = if (isAdmin && !isBusy) onSeedCurriculum else null,
                     )
                 }
-            }
-            else -> {
-                // Featured subjects horizontal strip
-                if (trackSubjects.isNotEmpty()) {
-                    item {
-                        RoyalSectionHeader(
-                            title = "مواد ${selectedTrack.labelAr}",
-                            actionLabel = "عرض الكل",
-                            onAction = onOpenSubjectsTab,
-                        )
-                    }
-                    item {
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            items(trackSubjects, key = { it.id }) { subject ->
-                                WhiteContentCard(
-                                    onClick = { onOpenExamsTab(subject.id) },
-                                    contentPadding = PaddingValues(14.dp),
-                                    shape = RoundedCornerShape(18.dp),
-                                    modifier = Modifier.width(136.dp),
-                                ) {
-                                    Column(
-                                        horizontalAlignment = Alignment.CenterHorizontally,
-                                        modifier = Modifier.fillMaxWidth(),
-                                    ) {
-                                        SubjectIconTile(iconKey = subject.iconKey, size = 48.dp)
-                                        Spacer(Modifier.height(10.dp))
-                                        Text(
-                                            text = subject.nameAr,
-                                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                            color = NavyInk,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                            textAlign = TextAlign.Center,
+                else -> {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp),
+                    ) {
+                        Surface(
+                            color = DarkGlassCard,
+                            shape = RoundedCornerShape(24.dp),
+                            border = BorderStroke(1.3.dp, PurpleGlowBorderBrush),
+                            shadowElevation = 10.dp,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 18.dp),
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 30.dp, bottom = 8.dp),
+                            ) {
+                                val displayedSubjects = trackSubjects.ifEmpty { allSubjects.take(6) }
+                                displayedSubjects.forEachIndexed { idx, subject ->
+                                    val qCount = questionCountsBySubject[subject.id] ?: subject.questionCount.toInt()
+                                    ReferenceSubjectRow(
+                                        subject = subject,
+                                        questionCount = qCount,
+                                        onClick = { onOpenSubjectDetail(subject) },
+                                    )
+                                    if (idx < displayedSubjects.lastIndex) {
+                                        HorizontalDivider(
+                                            color = DarkPurpleBorder.copy(alpha = 0.45f),
+                                            thickness = 1.dp,
+                                            modifier = Modifier.padding(horizontal = 16.dp),
                                         )
                                     }
                                 }
                             }
                         }
-                    }
-                }
 
-                // Featured real exams
-                if (trackExams.isNotEmpty()) {
-                    item {
-                        RoyalSectionHeader(
-                            title = "أبرز الاختبارات المتاحة",
-                            actionLabel = "الاختبارات",
-                            onAction = { onOpenExamsTab(null) },
-                        )
-                    }
-                    items(trackExams.take(4), key = { it.id }) { exam ->
-                        FeaturedExamRow(
-                            exam = exam,
-                            questionCount = examQuestionCounts[exam.id] ?: 0,
-                            onStart = { onStartExam(exam) },
-                        )
+                        // Overlapping Royal Purple Pill Header on start (right in RTL)
+                        Row(
+                            modifier = Modifier
+                                .align(Alignment.TopStart)
+                                .shadow(10.dp, RoundedCornerShape(50), spotColor = RoyalPurpleGlow.copy(alpha = 0.55f))
+                                .clip(RoundedCornerShape(50))
+                                .background(RoyalPillHeaderBrush)
+                                .border(1.2.dp, GoldLight.copy(alpha = 0.78f), RoundedCornerShape(50))
+                                .clickable(onClick = onOpenSubjectsTab)
+                                .padding(horizontal = 18.dp, vertical = 9.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.LibraryBooks,
+                                contentDescription = null,
+                                tint = GoldHighlight,
+                                modifier = Modifier.size(20.dp),
+                            )
+                            Text(
+                                text = stringResource(R.string.section_your_subjects),
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                color = PureWhite,
+                            )
+                        }
                     }
                 }
             }
         }
 
-        item { Spacer(Modifier.height(12.dp)) }
+        // 3. Bottom 3 Quick-Action Pills matching reference (بنك الأسئلة / الإحصائيات / التحديات)
+        item {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                LavenderQuickPill(
+                    label = stringResource(R.string.nav_bank),
+                    icon = Icons.Rounded.Star,
+                    iconTint = GoldLight,
+                    onClick = onOpenBankTab,
+                    testTag = "home_bank_pill",
+                    modifier = Modifier.weight(1f),
+                )
+                LavenderQuickPill(
+                    label = stringResource(R.string.nav_stats),
+                    icon = Icons.Rounded.BarChart,
+                    iconTint = RoyalPurpleGlow,
+                    onClick = onOpenStatsTab,
+                    testTag = "home_stats_pill",
+                    modifier = Modifier.weight(1f),
+                )
+                LavenderQuickPill(
+                    label = stringResource(R.string.nav_challenges),
+                    icon = Icons.Rounded.EmojiEvents,
+                    iconTint = GoldPrimary,
+                    onClick = onOpenChallengesTab,
+                    testTag = "home_challenges_pill",
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+
+        // Admin quick entry banner ONLY for verified admin/owner
+        if (isAdmin) {
+            item {
+                Surface(
+                    color = DarkGlassElevated,
+                    shape = RoundedCornerShape(18.dp),
+                    border = BorderStroke(1.2.dp, GoldPrimary.copy(alpha = 0.8f)),
+                    shadowElevation = 6.dp,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp)
+                        .clickable(onClick = onOpenAdminTab)
+                        .testTag("home_admin_shortcut"),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(42.dp)
+                                    .clip(CircleShape)
+                                    .background(GoldPrimary.copy(alpha = 0.18f))
+                                    .border(1.dp, GoldHighlight.copy(alpha = 0.7f), CircleShape),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.School,
+                                    contentDescription = null,
+                                    tint = GoldHighlight,
+                                )
+                            }
+                            Column {
+                                Text(
+                                    text = "لوحة الإدارة وغرفة المالك",
+                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = GoldHighlight,
+                                )
+                                Text(
+                                    text = "${allSubjects.size} مادة • ${allExams.size} اختبار • ${allQuestions.size} سؤال",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = SlateMuted,
+                                )
+                            }
+                        }
+                        Icon(
+                            imageVector = Icons.Rounded.ChevronLeft,
+                            contentDescription = null,
+                            tint = GoldHighlight,
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    if (showQrDialog) {
+        AlertDialog(
+            onDismissRequest = { showQrDialog = false },
+            containerColor = DarkGlassCard,
+            titleContentColor = PureWhite,
+            textContentColor = SlateMuted,
+            shape = RoundedCornerShape(24.dp),
+            title = {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.QrCode2,
+                        contentDescription = null,
+                        tint = GoldHighlight,
+                    )
+                    Text(
+                        text = stringResource(R.string.app_name),
+                        fontWeight = FontWeight.Bold,
+                        color = PureWhite,
+                    )
+                }
+            },
+            text = {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(144.dp)
+                            .clip(RoundedCornerShape(20.dp))
+                            .background(DarkGlassSurface)
+                            .border(1.8.dp, GoldPrimary, RoundedCornerShape(20.dp)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.QrCode2,
+                            contentDescription = stringResource(R.string.cd_qr_code),
+                            tint = GoldHighlight,
+                            modifier = Modifier.size(104.dp),
+                        )
+                    }
+                    Text(
+                        text = "معرّف الطالب: ${profile?.displayName?.ifBlank { "زائر" } ?: "زائر"}",
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                        color = PureWhite,
+                    )
+                    Text(
+                        text = "الصف الحالي: ${selectedTrack.labelAr}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = SlateMuted,
+                        textAlign = TextAlign.Center,
+                    )
+                    Text(
+                        text = "الدقة الإجمالية: ${profile?.accuracyPercent ?: 0}%  •  الاختبارات: ${profile?.totalExamsTaken ?: 0}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = GoldHighlight,
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = { showQrDialog = false },
+                    colors = ButtonDefaults.buttonColors(containerColor = GoldPrimary, contentColor = OnGold),
+                    shape = RoundedCornerShape(12.dp),
+                ) {
+                    Text("إغلاق", fontWeight = FontWeight.Bold)
+                }
+            },
+        )
     }
 }
 
 @Composable
-private fun HeroBannerCard(
-    trackLabel: String,
-    isBusy: Boolean,
-    onStartQuickPractice: () -> Unit,
+private fun ReferencePurpleHeroHeader(
+    studentGreeting: String?,
+    onOpenSettings: () -> Unit,
+    onOpenQr: () -> Unit,
 ) {
-    val previewBanner = if (LocalInspectionMode.current) {
-        painterResource(R.drawable.img_hero_banner)
-    } else {
-        null
-    }
+    val previewBanner = if (LocalInspectionMode.current) painterResource(R.drawable.img_purple_books_banner) else null
+    val previewEmblem = if (LocalInspectionMode.current) painterResource(R.drawable.ic_emblem_book_star) else null
 
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(198.dp)
-            .shadow(12.dp, RoundedCornerShape(24.dp), spotColor = GoldPrimary.copy(alpha = 0.28f))
-            .clip(RoundedCornerShape(24.dp))
-            .border(1.2.dp, GoldBorder.copy(alpha = 0.7f), RoundedCornerShape(24.dp))
-            .background(RoyalNavyDeep),
+            .height(222.dp)
+            .clip(RoundedCornerShape(bottomStart = 34.dp, bottomEnd = 34.dp))
+            .background(
+                Brush.verticalGradient(
+                    colors = listOf(Color(0xFF1A003D), Color(0xFF3A0278), Color(0xFF56089E))
+                )
+            ),
     ) {
         if (LocalInspectionMode.current && previewBanner != null) {
             Image(
                 painter = previewBanner,
-                contentDescription = stringResource(R.string.cd_hero_banner),
+                contentDescription = null,
                 contentScale = ContentScale.Crop,
+                alpha = 0.24f,
                 modifier = Modifier.fillMaxSize(),
             )
         } else {
             AsyncImage(
-                model = R.drawable.img_hero_banner,
-                contentDescription = stringResource(R.string.cd_hero_banner),
+                model = R.drawable.img_purple_books_banner,
+                contentDescription = null,
                 contentScale = ContentScale.Crop,
+                alpha = 0.24f,
                 modifier = Modifier.fillMaxSize(),
             )
         }
 
-        // Gradient scrim for crisp Arabic headline contrast on the right (start in RTL)
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.horizontalGradient(
-                        colorStops = arrayOf(
-                            0.0f to Color.Transparent,
-                            0.42f to RoyalNavyDeep.copy(alpha = 0.55f),
-                            1.0f to RoyalNavyDeep.copy(alpha = 0.90f),
-                        )
-                    )
-                ),
-        )
-
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 18.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.SpaceBetween,
-            horizontalAlignment = Alignment.Start,
-        ) {
-            GoldPillBadge(text = trackLabel)
-
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    text = stringResource(R.string.hero_title),
-                    style = MaterialTheme.typography.headlineSmall.copy(
-                        fontWeight = FontWeight.Bold,
-                    ),
-                    color = PureWhite,
-                )
-                MetallicGoldButton(
-                    text = stringResource(R.string.hero_cta),
-                    icon = Icons.Rounded.PlayArrow,
-                    enabled = !isBusy,
-                    height = 48.dp,
-                    onClick = onStartQuickPractice,
-                    testTag = "quick_practice_button",
-                )
+        // Golden swoosh ribbons & soft radial glow matching reference header
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val w = size.width
+            val h = size.height
+            val goldTopPath = Path().apply {
+                moveTo(w * 0.62f, 0f)
+                quadraticTo(w * 0.84f, h * 0.16f, w, h * 0.24f)
             }
+            drawPath(
+                path = goldTopPath,
+                brush = Brush.horizontalGradient(listOf(GoldDeep, GoldHighlight, GoldPrimary)),
+                style = Stroke(width = 8.dp.toPx(), cap = StrokeCap.Round),
+            )
+            val bottomGlow = Path().apply {
+                moveTo(0f, h * 0.78f)
+                quadraticTo(w * 0.48f, h * 0.96f, w, h * 0.85f)
+            }
+            drawPath(
+                path = bottomGlow,
+                brush = Brush.horizontalGradient(listOf(GoldHighlight.copy(alpha = 0.75f), GoldPrimary, Color.Transparent)),
+                style = Stroke(width = 2.8.dp.toPx()),
+            )
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(GoldLight.copy(alpha = 0.24f), Color.Transparent),
+                    center = Offset(w * 0.18f, h * 0.38f),
+                    radius = 180f,
+                ),
+                center = Offset(w * 0.18f, h * 0.38f),
+                radius = 180f,
+            )
         }
-    }
-}
 
-@Composable
-private fun QuickActionTile(
-    icon: ImageVector,
-    title: String,
-    subtitle: String,
-    onClick: () -> Unit,
-    testTag: String,
-    modifier: Modifier = Modifier,
-) {
-    RoyalGoldCard(
-        onClick = onClick,
-        shape = RoundedCornerShape(20.dp),
-        borderWidth = 1.dp,
-        contentPadding = PaddingValues(vertical = 18.dp, horizontal = 12.dp),
-        modifier = modifier.testTag(testTag),
-    ) {
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+        // Top Content Row (RTL: Right=Emblem, Center=Title+Tagline+Greeting, Left=QR+Settings)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 18.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Box(
                 modifier = Modifier
-                    .size(48.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(RoyalNavyDeep.copy(alpha = 0.65f))
-                    .border(1.dp, GoldPrimary.copy(alpha = 0.45f), RoundedCornerShape(14.dp)),
+                    .size(70.dp)
+                    .shadow(12.dp, CircleShape, spotColor = GoldPrimary.copy(alpha = 0.6f))
+                    .clip(CircleShape)
+                    .border(1.4.dp, GoldLight.copy(alpha = 0.8f), CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = GoldHighlight,
-                    modifier = Modifier.size(26.dp),
+                if (LocalInspectionMode.current && previewEmblem != null) {
+                    Image(
+                        painter = previewEmblem,
+                        contentDescription = stringResource(R.string.cd_app_illustration),
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                } else {
+                    AsyncImage(
+                        model = R.drawable.ic_emblem_book_star,
+                        contentDescription = stringResource(R.string.cd_app_illustration),
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+            }
+
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(horizontal = 6.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(
+                    text = "منصة",
+                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                    color = PureWhite,
+                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Text(
+                        text = "الاختبارات",
+                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                        color = PureWhite,
+                    )
+                    Text(
+                        text = "السورية",
+                        style = MaterialTheme.typography.titleLarge.copy(
+                            fontWeight = FontWeight.Bold,
+                            brush = GoldMetallicBrush,
+                        ),
+                    )
+                }
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = stringResource(R.string.app_tagline),
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
+                    color = PureWhite.copy(alpha = 0.92f),
+                    maxLines = 1,
+                )
+                if (!studentGreeting.isNullOrBlank()) {
+                    Spacer(Modifier.height(3.dp))
+                    Text(
+                        text = studentGreeting,
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                        color = GoldHighlight,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Spacer(Modifier.height(4.dp))
+                Box(
+                    modifier = Modifier
+                        .width(74.dp)
+                        .height(2.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(
+                            Brush.horizontalGradient(listOf(Color.Transparent, GoldHighlight, Color.Transparent))
+                        ),
                 )
             }
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                color = PureWhite,
-                textAlign = TextAlign.Center,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.labelSmall,
-                color = GoldLight.copy(alpha = 0.9f),
-                maxLines = 1,
-            )
+
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                HeaderGlassCircleButton(
+                    icon = Icons.Outlined.QrCode2,
+                    contentDescription = stringResource(R.string.cd_qr_code),
+                    onClick = onOpenQr,
+                    testTag = "home_qr_button",
+                )
+                HeaderGlassCircleButton(
+                    icon = Icons.Outlined.Settings,
+                    contentDescription = stringResource(R.string.cd_settings),
+                    onClick = onOpenSettings,
+                    testTag = "home_settings_button",
+                )
+            }
         }
     }
 }
 
 @Composable
-private fun GradeSectionCard(
-    track: StudyTrack,
+private fun HeaderGlassCircleButton(
     icon: ImageVector,
-    selected: Boolean,
-    accent: Color,
+    contentDescription: String,
     onClick: () -> Unit,
+    testTag: String,
+) {
+    Box(
+        modifier = Modifier
+            .size(48.dp)
+            .clip(CircleShape)
+            .background(RoyalPurpleDeep.copy(alpha = 0.72f))
+            .border(1.2.dp, GoldLight.copy(alpha = 0.55f), CircleShape)
+            .clickable(onClick = onClick)
+            .testTag(testTag),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = contentDescription,
+            tint = PureWhite,
+            modifier = Modifier.size(22.dp),
+        )
+    }
+}
+
+@Composable
+private fun FloatingHeroCard(
+    title: String,
+    subtitle: String?,
+    onClick: () -> Unit,
+    testTag: String,
     modifier: Modifier = Modifier,
+    iconContent: @Composable () -> Unit,
 ) {
     Surface(
-        color = if (selected) RoyalNavyElevated else RoyalNavyCard,
-        shape = RoundedCornerShape(18.dp),
-        border = BorderStroke(
-            width = if (selected) 1.5.dp else 1.dp,
-            color = if (selected) GoldHighlight else GoldBorder.copy(alpha = 0.4f),
-        ),
-        shadowElevation = if (selected) 8.dp else 2.dp,
+        color = DarkGlassElevated,
+        shape = RoundedCornerShape(20.dp),
+        border = BorderStroke(1.6.dp, PurpleGlowBorderBrush),
+        shadowElevation = 12.dp,
         modifier = modifier
+            .heightIn(min = 104.dp)
             .clickable(onClick = onClick)
-            .testTag("home_track_${track.code}"),
+            .testTag(testTag),
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(vertical = 14.dp, horizontal = 8.dp),
+                .padding(horizontal = 6.dp, vertical = 11.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.Center,
         ) {
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(CircleShape)
-                    .background(accent.copy(alpha = 0.18f))
-                    .border(1.dp, accent.copy(alpha = 0.55f), CircleShape),
-                contentAlignment = Alignment.Center,
+            iconContent()
+            Spacer(Modifier.height(6.dp))
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center,
             ) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                    color = PureWhite,
+                    textAlign = TextAlign.Center,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
                 Icon(
-                    imageVector = icon,
+                    imageVector = Icons.Rounded.ChevronLeft,
                     contentDescription = null,
-                    tint = if (selected) GoldHighlight else PureWhite,
-                    modifier = Modifier.size(20.dp),
+                    tint = GoldHighlight,
+                    modifier = Modifier.size(15.dp),
                 )
             }
-            Text(
-                text = track.shortLabelAr,
-                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                color = if (selected) GoldHighlight else PureWhite,
-                textAlign = TextAlign.Center,
-                maxLines = 1,
-            )
+            if (!subtitle.isNullOrBlank()) {
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = SlateMuted,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
     }
 }
 
 @Composable
-private fun KpiStatItem(
-    icon: ImageVector,
-    value: String,
-    label: String,
-) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+private fun TrophyWithLaurelsIcon() {
+    Box(
+        modifier = Modifier.size(width = 58.dp, height = 34.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val cy = size.height * 0.56f
+            val stroke = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round)
+            // Left golden laurel arc
+            val leftPath = Path().apply {
+                moveTo(size.width * 0.24f, size.height * 0.88f)
+                quadraticTo(size.width * 0.08f, cy, size.width * 0.20f, size.height * 0.14f)
+            }
+            drawPath(leftPath, color = GoldPrimary, style = stroke)
+            // Right golden laurel arc
+            val rightPath = Path().apply {
+                moveTo(size.width * 0.76f, size.height * 0.88f)
+                quadraticTo(size.width * 0.92f, cy, size.width * 0.80f, size.height * 0.14f)
+            }
+            drawPath(rightPath, color = GoldPrimary, style = stroke)
+        }
         Icon(
-            imageVector = icon,
-            contentDescription = null,
+            imageVector = Icons.Rounded.EmojiEvents,
+            contentDescription = stringResource(R.string.cd_trophy_gold),
             tint = GoldHighlight,
-            modifier = Modifier.size(20.dp),
-        )
-        Spacer(Modifier.height(4.dp))
-        Text(
-            text = value,
-            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-            color = PureWhite,
-        )
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall,
-            color = MutedTextOnNavy,
+            modifier = Modifier.size(28.dp),
         )
     }
 }
 
 @Composable
-private fun FeaturedExamRow(
-    exam: Exam,
+private fun ReferenceSubjectRow(
+    subject: Subject,
     questionCount: Int,
-    onStart: () -> Unit,
+    onClick: () -> Unit,
 ) {
-    WhiteContentCard(
-        onClick = onStart,
-        contentPadding = PaddingValues(16.dp),
-        shape = RoundedCornerShape(20.dp),
-        modifier = Modifier.fillMaxWidth(),
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 11.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(48.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(RoyalNavyDeep),
-                contentAlignment = Alignment.Center,
+        SubjectIconTile(iconKey = subject.iconKey, size = 48.dp)
+
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = subject.nameAr,
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                color = PureWhite,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.Assignment,
+                    imageVector = Icons.Outlined.Description,
                     contentDescription = null,
-                    tint = GoldHighlight,
-                    modifier = Modifier.size(24.dp),
+                    tint = SlateMuted,
+                    modifier = Modifier.size(15.dp),
                 )
-            }
-            Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = exam.title,
-                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                    color = NavyInk,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+                    text = if (questionCount == 0) "لم تتم إضافة الأسئلة بعد" else "$questionCount سؤال",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = SlateMuted,
                 )
-                Spacer(Modifier.height(4.dp))
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = exam.subjectName,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = SlateMuted,
-                    )
-                    DifficultyBadge(exam.difficulty, lightSurface = true)
-                    TrackBadge(exam.track, onLightSurface = true)
-                }
-                Spacer(Modifier.height(4.dp))
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Outlined.Schedule,
-                            contentDescription = null,
-                            tint = SlateMuted,
-                            modifier = Modifier.size(14.dp),
-                        )
-                        Spacer(Modifier.width(3.dp))
-                        Text(
-                            text = "${exam.durationMinutes} د",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = SlateMuted,
-                        )
-                    }
-                    Text(
-                        text = "$questionCount سؤال",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = SlateMuted,
-                    )
-                }
             }
-            MetallicGoldButton(
-                text = "ابدأ",
-                onClick = onStart,
-                height = 48.dp,
-                shape = RoundedCornerShape(14.dp),
+        }
+
+        // Left in RTL: Signature deep royal purple circle button with ChevronLeft
+        Box(
+            modifier = Modifier
+                .size(48.dp)
+                .clip(CircleShape)
+                .background(
+                    Brush.verticalGradient(listOf(Color(0xFF6B14BD), Color(0xFF36026F)))
+                )
+                .border(1.2.dp, GoldLight.copy(alpha = 0.55f), CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.ChevronLeft,
+                contentDescription = "فتح ${subject.nameAr}",
+                tint = GoldHighlight,
+                modifier = Modifier.size(26.dp),
             )
         }
     }

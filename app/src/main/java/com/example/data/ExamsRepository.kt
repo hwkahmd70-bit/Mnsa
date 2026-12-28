@@ -36,9 +36,39 @@ class ExamsRepository(private val db: FirebaseFirestore) {
         return uid
     }
 
+    @Volatile
+    var serverVerifiedAdmin: Boolean = false
+
     fun isCurrentUserAdmin(): Boolean {
         val user = boundAuth?.currentUser ?: return false
+        if (serverVerifiedAdmin) return true
         return user.isEmailVerified && user.email.equals(ADMIN_EMAIL, ignoreCase = true)
+    }
+
+    /**
+     * Read-only server-side admin verification against `/admins/{userId}` and verified owner email.
+     * Client code can NEVER create or modify `/admins/{userId}` (blocked by firestore.rules).
+     */
+    suspend fun verifyServerAdminAccess(userId: String): AdminAccessState {
+        val user = boundAuth?.currentUser
+        if (user == null || user.uid != userId) {
+            serverVerifiedAdmin = false
+            return AdminAccessState.Denied("يرجى تسجيل الدخول بحساب المالك المعتمد أولاً.")
+        }
+        val hasServerAdminDoc = try {
+            db.collection("admins").document(userId).get().await().exists()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            false
+        }
+        val result = AdminAccessPolicy.evaluate(
+            email = user.email,
+            isEmailVerified = user.isEmailVerified,
+            hasServerAdminDoc = hasServerAdminDoc,
+        )
+        serverVerifiedAdmin = result is AdminAccessState.Authorized
+        return result
     }
 
     private fun <T> Flow<T>.logFirestoreErrors(

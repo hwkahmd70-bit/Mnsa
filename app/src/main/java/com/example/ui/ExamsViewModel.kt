@@ -3,7 +3,11 @@ package com.example.ui
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.data.AppSettings
 import com.example.data.Bookmark
+import com.example.data.CurriculumAndAiRepository
+import com.example.data.CurriculumLesson
+import com.example.data.CurriculumUnit
 import com.example.data.DifficultyLevel
 import com.example.data.Exam
 import com.example.data.ExamAttempt
@@ -32,12 +36,18 @@ import kotlinx.coroutines.launch
 
 enum class AppTab {
     HOME,
+    LIBRARY,
+    STUDY_ROOMS,
+    CHALLENGES,
     SUBJECTS,
+    SUBJECT_DETAIL,
     EXAMS,
     BANK,
     STATS,
     PROFILE,
+    STUDENT_AI_TUTOR,
     ADMIN,
+    OWNER_AI_ROOM,
 }
 
 data class ActiveExamSession(
@@ -60,9 +70,11 @@ class ExamsViewModel(
     val currentUserId: String,
     private val displayName: String,
     private val email: String?,
+    private val curriculumRepo: CurriculumAndAiRepository? = null,
+    isOwnerSession: Boolean = false,
 ) : ViewModel() {
 
-    val isAdmin: Boolean = repository.isCurrentUserAdmin()
+    val isAdmin: Boolean = isOwnerSession && repository.isCurrentUserAdmin()
 
     private fun <T> Flow<T>.toUiStateFlow(label: String): StateFlow<UiState<T>> =
         this.map<T, UiState<T>> { UiState.Success(it) }
@@ -99,6 +111,22 @@ class ExamsViewModel(
     val bookmarksState: StateFlow<UiState<List<Bookmark>>> =
         repository.observeBookmarks(currentUserId).toUiStateFlow("bookmarks")
 
+    val unitsState: StateFlow<UiState<List<CurriculumUnit>>> =
+        (curriculumRepo?.observeUnits(currentUserId, isAdmin) ?: kotlinx.coroutines.flow.flowOf(emptyList()))
+            .toUiStateFlow("units")
+
+    val lessonsState: StateFlow<UiState<List<CurriculumLesson>>> =
+        (curriculumRepo?.observeLessons(currentUserId, isAdmin) ?: kotlinx.coroutines.flow.flowOf(emptyList()))
+            .toUiStateFlow("lessons")
+
+    val appSettingsState: StateFlow<AppSettings> =
+        (curriculumRepo?.observeAppSettings(currentUserId) ?: kotlinx.coroutines.flow.flowOf(AppSettings()))
+            .catch { e ->
+                if (e is CancellationException) throw e
+                emit(AppSettings())
+            }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), AppSettings())
+
     private val _selectedTrack = MutableStateFlow(StudyTrack.BAC_SCI)
     val selectedTrack: StateFlow<StudyTrack> = _selectedTrack.asStateFlow()
 
@@ -110,6 +138,15 @@ class ExamsViewModel(
 
     private val _selectedBankSubjectId = MutableStateFlow<String?>(null)
     val selectedBankSubjectId: StateFlow<String?> = _selectedBankSubjectId.asStateFlow()
+
+    private val _detailSubject = MutableStateFlow<Subject?>(null)
+    val detailSubject: StateFlow<Subject?> = _detailSubject.asStateFlow()
+
+    private val _tutorSubjectName = MutableStateFlow<String?>(null)
+    val tutorSubjectName: StateFlow<String?> = _tutorSubjectName.asStateFlow()
+
+    private val _tutorInitialPrompt = MutableStateFlow<String?>(null)
+    val tutorInitialPrompt: StateFlow<String?> = _tutorInitialPrompt.asStateFlow()
 
     private val _activeSession = MutableStateFlow<ActiveExamSession?>(null)
     val activeSession: StateFlow<ActiveExamSession?> = _activeSession.asStateFlow()
@@ -165,6 +202,22 @@ class ExamsViewModel(
 
     fun filterBankBySubject(subjectId: String?) {
         _selectedBankSubjectId.value = subjectId
+    }
+
+    fun openSubjectDetail(subject: Subject) {
+        _detailSubject.value = subject
+        _activeTab.value = AppTab.SUBJECT_DETAIL
+    }
+
+    fun openStudentAiTutor(subjectName: String? = null, initialPrompt: String? = null) {
+        _tutorSubjectName.value = subjectName
+        _tutorInitialPrompt.value = initialPrompt
+        _activeTab.value = AppTab.STUDENT_AI_TUTOR
+    }
+
+    fun openOwnerAiRoom() {
+        if (!isAdmin) return
+        _activeTab.value = AppTab.OWNER_AI_ROOM
     }
 
     fun selectTrack(track: StudyTrack) {
@@ -223,6 +276,53 @@ class ExamsViewModel(
             subjectName = subject?.nameAr ?: "شامل",
             track = track,
             mode = "practice",
+            questions = pool,
+            totalSeconds = seconds,
+            remainingSeconds = seconds,
+        )
+        startTimer()
+    }
+
+    fun startCustomExam(
+        track: StudyTrack,
+        subject: Subject?,
+        unitTitle: String?,
+        lessonTitle: String?,
+        durationMinutes: Int,
+        questionLimit: Int,
+        randomize: Boolean,
+        allQuestions: List<Question>,
+    ) {
+        val basePool = allQuestions.filter { q ->
+            q.published &&
+                q.track == track.code &&
+                (subject == null || q.subjectId == subject.id) &&
+                (unitTitle.isNullOrBlank() || q.unitTitle.equals(unitTitle, ignoreCase = true) || q.topicTag.contains(unitTitle.take(8), ignoreCase = true)) &&
+                (lessonTitle.isNullOrBlank() || q.lessonTitle.equals(lessonTitle, ignoreCase = true) || q.topicTag.contains(lessonTitle.take(6), ignoreCase = true))
+        }
+        val ordered = if (randomize) basePool.shuffled() else basePool
+        val pool = ordered.take(questionLimit.coerceIn(1, 100))
+        if (pool.isEmpty()) {
+            _feedbackMessage.value = "لا توجد أسئلة منشورة مطابقة للخيارات المحددة بعد."
+            return
+        }
+        val seconds = (durationMinutes.coerceIn(1, 180) * 60)
+        val title = buildString {
+            when {
+                !lessonTitle.isNullOrBlank() -> append("اختبار الدرس: $lessonTitle")
+                !unitTitle.isNullOrBlank() -> append("اختبار الوحدة: $unitTitle")
+                subject != null -> append(if (randomize) "اختبار عشوائي: ${subject.nameAr}" else "اختبار المادة: ${subject.nameAr}")
+                else -> append(if (randomize) "اختبار عشوائي شامل: ${track.shortLabelAr}" else "اختبار شامل: ${track.shortLabelAr}")
+            }
+        }
+        _examResult.value = null
+        _activeSession.value = ActiveExamSession(
+            examId = "custom_${subject?.id ?: track.code}",
+            title = title.take(120),
+            subjectId = subject?.id ?: "general",
+            subjectName = subject?.nameAr ?: "شامل",
+            track = track,
+            mode = if (randomize) "practice" else "timed",
             questions = pool,
             totalSeconds = seconds,
             remainingSeconds = seconds,
@@ -319,6 +419,7 @@ class ExamsViewModel(
                 durationSeconds = elapsed,
                 questions = session.questions,
                 selectedAnswers = session.selectedAnswers,
+                showCorrectAnswers = appSettingsState.value.showCorrectAnswersAfterExam,
             )
         }
     }
@@ -355,13 +456,37 @@ class ExamsViewModel(
         }
     }
 
+    fun syncFullCurriculumTaxonomy() {
+        val cRepo = curriculumRepo ?: return
+        if (!isAdmin || _isBusy.value) return
+        _isBusy.value = true
+        viewModelScope.launch {
+            cRepo.syncFullCurriculumTaxonomy()
+                .onSuccess { count ->
+                    _feedbackMessage.value = if (count > 0) {
+                        "تمت إضافة $count عنصراً جديداً (مواد ووحدات ودروس دون أي أسئلة وهمية)."
+                    } else {
+                        "جميع مواد ووحدات المنهاج السوري مضافة مسبقاً."
+                    }
+                    if (count > 0) {
+                        cRepo.logAdminAction("مزامنة المنهاج السوري", "مواد ووحدات ودروس", "تمت إضافة $count عنصراً")
+                    }
+                }
+                .onFailure { _feedbackMessage.value = friendlyErrorMessage(it) }
+            _isBusy.value = false
+        }
+    }
+
     fun createSubject(nameAr: String, track: StudyTrack, iconKey: String, colorHex: String) {
         if (!isAdmin) return
         _isBusy.value = true
         val existingCount = ((subjectsState.value as? UiState.Success)?.data?.size ?: 0).toLong() + 1L
         viewModelScope.launch {
             repository.createSubject(nameAr, track, iconKey, colorHex, existingCount, published = true)
-                .onSuccess { _feedbackMessage.value = "تمت إضافة المادة بنجاح." }
+                .onSuccess {
+                    _feedbackMessage.value = "تمت إضافة المادة بنجاح."
+                    curriculumRepo?.logAdminAction("إضافة مادة", nameAr, track.labelAr)
+                }
                 .onFailure { _feedbackMessage.value = friendlyErrorMessage(it) }
             _isBusy.value = false
         }

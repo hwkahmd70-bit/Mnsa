@@ -47,6 +47,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -61,25 +62,24 @@ import com.example.ui.components.DifficultyBadge
 import com.example.ui.components.EmptyStudyCard
 import com.example.ui.components.ErrorBlock
 import com.example.ui.components.LoadingBlock
+import com.example.ui.components.RoyalPageHeader
 import com.example.ui.components.TrackBadge
 import com.example.ui.components.TrackSelectorRow
 import com.example.ui.components.WhiteContentCard
-import com.example.ui.theme.GoldBorder
-import com.example.ui.theme.GoldDeep
+import com.example.ui.theme.DarkGlassCard
+import com.example.ui.theme.DarkGlassElevated
+import com.example.ui.theme.DarkInputBg
+import com.example.ui.theme.DarkPurpleBorder
 import com.example.ui.theme.GoldHighlight
+import com.example.ui.theme.GoldLight
 import com.example.ui.theme.GoldOnLightContainer
-import com.example.ui.theme.GoldPillBrush
 import com.example.ui.theme.GoldPrimary
-import com.example.ui.theme.MutedTextOnNavy
-import com.example.ui.theme.NavyInk
-import com.example.ui.theme.OnGold
+import com.example.ui.theme.LightLavenderBackgroundBrush
 import com.example.ui.theme.OnSuccessContainer
 import com.example.ui.theme.PureWhite
-import com.example.ui.theme.RoyalBackgroundBrush
-import com.example.ui.theme.RoyalNavyCard
-import com.example.ui.theme.RoyalNavyElevated
+import com.example.ui.theme.RoyalHeaderBrush
+import com.example.ui.theme.RoyalPurpleSoft
 import com.example.ui.theme.SlateMuted
-import com.example.ui.theme.SoftAlabaster
 import com.example.ui.theme.SuccessContainer
 import com.example.ui.theme.SuccessGreen
 
@@ -116,131 +116,125 @@ fun QuestionBankScreen(
         }
     }
 
-    LazyColumn(
+    Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(RoyalBackgroundBrush),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+            .background(LightLavenderBackgroundBrush),
     ) {
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    text = "بنك الأسئلة",
-                    style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
-                    color = GoldHighlight,
-                )
-                Text(
-                    text = "تصفح الأسئلة الوزارية مع الحل والشرح واحفظ المهم للمراجعة",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MutedTextOnNavy,
-                )
-            }
-        }
+        RoyalPageHeader(
+            title = "بنك الأسئلة",
+            subtitle = "تصفح الأسئلة الوزارية مع الحل والشرح واحفظ المهم للمراجعة",
+        )
 
-        // All vs Saved Segmented Toggle
-        item {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(RoyalNavyCard)
-                    .border(1.dp, GoldBorder.copy(alpha = 0.4f), RoundedCornerShape(14.dp))
-                    .padding(4.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                BankSegmentButton(
-                    label = "كل الأسئلة",
-                    selected = !showSavedOnly,
-                    onClick = { showSavedOnly = false },
-                    modifier = Modifier.weight(1f),
-                )
-                BankSegmentButton(
-                    label = "المحفوظة (${bookmarkedIds.size})",
-                    selected = showSavedOnly,
-                    onClick = { showSavedOnly = true },
-                    modifier = Modifier.weight(1f),
-                )
-            }
-        }
-
-        item {
-            OutlinedTextField(
-                value = searchQuery,
-                onValueChange = { searchQuery = it },
-                placeholder = { Text("ابحث في الأسئلة أو المواضيع...", color = MutedTextOnNavy) },
-                leadingIcon = {
-                    Icon(
-                        imageVector = Icons.Outlined.Search,
-                        contentDescription = null,
-                        tint = GoldPrimary,
-                    )
-                },
-                singleLine = true,
-                shape = RoundedCornerShape(16.dp),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedContainerColor = RoyalNavyElevated,
-                    unfocusedContainerColor = RoyalNavyCard,
-                    focusedBorderColor = GoldHighlight,
-                    unfocusedBorderColor = GoldBorder.copy(alpha = 0.45f),
-                    focusedTextColor = PureWhite,
-                    unfocusedTextColor = PureWhite,
-                    cursorColor = GoldHighlight,
-                ),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("question_search_input"),
-            )
-        }
-
-        item {
-            TrackSelectorRow(
-                selectedTrack = selectedTrack,
-                onSelectTrack = onSelectTrack,
-            )
-        }
-
-        if (trackSubjects.isNotEmpty()) {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            // All vs Saved Segmented Toggle
             item {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(DarkInputBg)
+                        .border(1.2.dp, DarkPurpleBorder, RoundedCornerShape(16.dp))
+                        .padding(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    BankSubjectChip("الكل", selectedSubjectId == null) { onSelectSubject(null) }
-                    trackSubjects.forEach { subj ->
-                        BankSubjectChip(subj.nameAr, selectedSubjectId == subj.id) {
-                            onSelectSubject(subj.id)
+                    BankSegmentButton(
+                        label = "كل الأسئلة",
+                        selected = !showSavedOnly,
+                        onClick = { showSavedOnly = false },
+                        modifier = Modifier.weight(1f),
+                    )
+                    BankSegmentButton(
+                        label = "المحفوظة (${bookmarkedIds.size})",
+                        selected = showSavedOnly,
+                        onClick = { showSavedOnly = true },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+
+            item {
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = { searchQuery = it },
+                    placeholder = { Text("ابحث في الأسئلة أو المواضيع...", color = SlateMuted) },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Outlined.Search,
+                            contentDescription = null,
+                            tint = GoldHighlight,
+                        )
+                    },
+                    singleLine = true,
+                    shape = RoundedCornerShape(18.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedContainerColor = DarkInputBg,
+                        unfocusedContainerColor = DarkInputBg,
+                        focusedBorderColor = GoldLight,
+                        unfocusedBorderColor = DarkPurpleBorder,
+                        focusedTextColor = PureWhite,
+                        unfocusedTextColor = PureWhite,
+                        cursorColor = GoldHighlight,
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("question_search_input"),
+                )
+            }
+
+            item {
+                TrackSelectorRow(
+                    selectedTrack = selectedTrack,
+                    onSelectTrack = onSelectTrack,
+                )
+            }
+
+            if (trackSubjects.isNotEmpty()) {
+                item {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        BankSubjectChip("الكل", selectedSubjectId == null) { onSelectSubject(null) }
+                        trackSubjects.forEach { subj ->
+                            BankSubjectChip(subj.nameAr, selectedSubjectId == subj.id) {
+                                onSelectSubject(subj.id)
+                            }
                         }
                     }
                 }
             }
-        }
 
-        when {
-            questionsState is UiState.Loading -> item { LoadingBlock() }
-            questionsState is UiState.Error -> item { ErrorBlock(questionsState.message) }
-            filteredQuestions.isEmpty() -> item {
-                EmptyStudyCard(
-                    title = if (showSavedOnly) "لا توجد أسئلة محفوظة" else "لا توجد أسئلة مطابقة",
-                    message = if (showSavedOnly) {
-                        "اضغط على أيقونة الحفظ بجانب أي سؤال للعودة إليه لاحقاً."
-                    } else {
-                        "جرّب تغيير البحث أو اختيار صف دراسي آخر."
-                    },
-                )
+            when {
+                questionsState is UiState.Loading -> item { LoadingBlock() }
+                questionsState is UiState.Error -> item { ErrorBlock(questionsState.message) }
+                filteredQuestions.isEmpty() -> item {
+                    EmptyStudyCard(
+                        title = if (showSavedOnly) "لا توجد أسئلة محفوظة" else "لا توجد أسئلة مطابقة",
+                        message = if (showSavedOnly) {
+                            "اضغط على أيقونة الحفظ بجانب أي سؤال للعودة إليه لاحقاً."
+                        } else {
+                            "جرّب تغيير البحث أو اختيار صف دراسي آخر."
+                        },
+                    )
+                }
+                else -> items(filteredQuestions, key = { it.id }) { q ->
+                    BankQuestionCard(
+                        question = q,
+                        isBookmarked = q.id in bookmarkedIds,
+                        onToggleBookmark = { onToggleBookmark(q) },
+                    )
+                }
             }
-            else -> items(filteredQuestions, key = { it.id }) { q ->
-                BankQuestionCard(
-                    question = q,
-                    isBookmarked = q.id in bookmarkedIds,
-                    onToggleBookmark = { onToggleBookmark(q) },
-                )
-            }
-        }
 
-        item { Spacer(Modifier.height(12.dp)) }
+            item { Spacer(Modifier.height(12.dp)) }
+        }
     }
 }
 
@@ -254,15 +248,15 @@ private fun BankSegmentButton(
     Box(
         modifier = modifier
             .heightIn(min = 48.dp)
-            .clip(RoundedCornerShape(10.dp))
-            .background(if (selected) GoldPillBrush else Brush.horizontalGradient(listOf(RoyalNavyCard, RoyalNavyCard)))
+            .clip(RoundedCornerShape(12.dp))
+            .background(if (selected) RoyalHeaderBrush else Brush.horizontalGradient(listOf(Color.Transparent, Color.Transparent)))
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text = label,
             style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-            color = if (selected) OnGold else PureWhite,
+            color = if (selected) GoldHighlight else PureWhite,
         )
     }
 }
@@ -276,12 +270,12 @@ private fun BankSubjectChip(
     Box(
         modifier = Modifier
             .heightIn(min = 48.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .background(if (selected) GoldPillBrush else Brush.horizontalGradient(listOf(RoyalNavyCard, RoyalNavyCard)))
+            .clip(RoundedCornerShape(14.dp))
+            .background(if (selected) RoyalHeaderBrush else Brush.horizontalGradient(listOf(DarkGlassCard, DarkGlassElevated)))
             .border(
-                width = 1.dp,
-                color = if (selected) GoldHighlight else GoldBorder.copy(alpha = 0.4f),
-                shape = RoundedCornerShape(12.dp),
+                width = if (selected) 1.4.dp else 1.dp,
+                color = if (selected) GoldLight else DarkPurpleBorder,
+                shape = RoundedCornerShape(14.dp),
             )
             .clickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 10.dp),
@@ -290,7 +284,7 @@ private fun BankSubjectChip(
         Text(
             text = label,
             style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-            color = if (selected) OnGold else PureWhite,
+            color = if (selected) GoldHighlight else PureWhite,
         )
     }
 }
@@ -305,6 +299,7 @@ private fun BankQuestionCard(
 
     WhiteContentCard(
         shape = RoundedCornerShape(20.dp),
+        glowingPurpleBorder = true,
         contentPadding = PaddingValues(16.dp),
         modifier = Modifier.fillMaxWidth(),
     ) {
@@ -322,13 +317,13 @@ private fun BankQuestionCard(
                     DifficultyBadge(question.difficulty, lightSurface = true)
                     if (question.topicTag.isNotBlank()) {
                         Surface(
-                            color = SoftAlabaster,
+                            color = RoyalPurpleSoft,
                             shape = RoundedCornerShape(8.dp),
                         ) {
                             Text(
                                 text = question.topicTag,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = SlateMuted,
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                color = GoldHighlight,
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                             )
                         }
@@ -341,7 +336,7 @@ private fun BankQuestionCard(
                     Icon(
                         imageVector = if (isBookmarked) Icons.Rounded.Bookmark else Icons.Outlined.BookmarkBorder,
                         contentDescription = stringResource(R.string.cd_bookmark),
-                        tint = if (isBookmarked) GoldDeep else SlateMuted,
+                        tint = if (isBookmarked) GoldHighlight else SlateMuted,
                     )
                 }
             }
@@ -351,19 +346,20 @@ private fun BankQuestionCard(
             Text(
                 text = question.text,
                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                color = NavyInk,
+                color = PureWhite,
             )
 
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(6.dp))
 
             TextButton(
                 onClick = { expanded = !expanded },
-                colors = ButtonDefaults.textButtonColors(contentColor = GoldDeep),
+                colors = ButtonDefaults.textButtonColors(contentColor = GoldHighlight),
                 modifier = Modifier.heightIn(min = 48.dp),
             ) {
                 Icon(
                     imageVector = Icons.Outlined.Lightbulb,
                     contentDescription = null,
+                    tint = GoldHighlight,
                     modifier = Modifier.size(18.dp),
                 )
                 Spacer(Modifier.width(6.dp))
@@ -380,11 +376,13 @@ private fun BankQuestionCard(
                         .padding(top = 6.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    val correctText = question.options.getOrNull(question.correctIndex.toInt()).orEmpty()
+                    val correctText = question.modelAnswer.ifBlank {
+                        question.options.getOrNull(question.correctIndex.toInt()).orEmpty()
+                    }
                     Surface(
                         color = SuccessContainer,
                         shape = RoundedCornerShape(12.dp),
-                        border = BorderStroke(1.dp, SuccessGreen.copy(alpha = 0.35f)),
+                        border = BorderStroke(1.dp, SuccessGreen.copy(alpha = 0.4f)),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Row(
@@ -409,13 +407,13 @@ private fun BankQuestionCard(
                         Surface(
                             color = GoldOnLightContainer,
                             shape = RoundedCornerShape(12.dp),
-                            border = BorderStroke(1.dp, GoldPrimary.copy(alpha = 0.4f)),
+                            border = BorderStroke(1.dp, GoldPrimary.copy(alpha = 0.5f)),
                             modifier = Modifier.fillMaxWidth(),
                         ) {
                             Text(
                                 text = question.explanation,
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = NavyInk,
+                                color = PureWhite,
                                 modifier = Modifier.padding(12.dp),
                             )
                         }

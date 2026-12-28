@@ -10,45 +10,41 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 
-private val RoyalNavyColorScheme = darkColorScheme(
-    primary = GoldPrimary,
-    onPrimary = OnGold,
-    primaryContainer = RoyalNavyElevated,
+private val RoyalPurpleDarkColorScheme = darkColorScheme(
+    primary = RoyalPurpleVivid,
+    onPrimary = PureWhite,
+    primaryContainer = RoyalPurpleSoft,
     onPrimaryContainer = GoldHighlight,
-    secondary = GoldLight,
+    secondary = GoldPrimary,
     onSecondary = OnGold,
     secondaryContainer = GoldSoftContainer,
     onSecondaryContainer = GoldHighlight,
-    tertiary = SubjectBlue,
+    tertiary = RoyalPurpleGlow,
     onTertiary = PureWhite,
-    background = RoyalNavyDeep,
+    background = ObsidianPurple,
     onBackground = PureWhite,
-    surface = RoyalNavyPrimary,
+    surface = DarkGlassSurface,
     onSurface = PureWhite,
-    surfaceVariant = RoyalNavyCard,
-    onSurfaceVariant = SoftTextOnNavy,
-    surfaceContainerLowest = RoyalNavyCard,
-    surfaceContainerLow = RoyalNavyPrimary,
-    surfaceContainer = RoyalNavyElevated,
-    surfaceContainerHigh = ColorTokens.NavyContainerHigh,
-    surfaceContainerHighest = RoyalNavyBorder,
-    outline = GoldBorder,
-    outlineVariant = RoyalNavyBorder,
+    surfaceVariant = DarkGlassCard,
+    onSurfaceVariant = SlateMuted,
+    surfaceContainerLowest = CosmicBlack,
+    surfaceContainerLow = ObsidianPurple,
+    surfaceContainer = DarkGlassSurface,
+    surfaceContainerHigh = DarkGlassCard,
+    surfaceContainerHighest = DarkGlassElevated,
+    outline = DarkPurpleBorder,
+    outlineVariant = DarkPurpleBorder.copy(alpha = 0.55f),
     error = ErrorCrimson,
     onError = PureWhite,
     errorContainer = ErrorSoftContainer,
     onErrorContainer = OnErrorContainer,
 )
 
-private object ColorTokens {
-    val NavyContainerHigh = androidx.compose.ui.graphics.Color(0xFF1A3A7A)
-}
-
 private val AppShapes = Shapes(
-    small = RoundedCornerShape(10.dp),
-    medium = RoundedCornerShape(16.dp),
-    large = RoundedCornerShape(22.dp),
-    extraLarge = RoundedCornerShape(28.dp),
+    small = RoundedCornerShape(12.dp),
+    medium = RoundedCornerShape(18.dp),
+    large = RoundedCornerShape(24.dp),
+    extraLarge = RoundedCornerShape(30.dp),
 )
 
 @Composable
@@ -57,7 +53,7 @@ fun SyrianExamsTheme(
 ) {
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
         MaterialTheme(
-            colorScheme = RoyalNavyColorScheme,
+            colorScheme = RoyalPurpleDarkColorScheme,
             typography = Typography,
             shapes = AppShapes,
             content = content,

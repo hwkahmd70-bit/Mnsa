@@ -1,9 +1,7 @@
 package com.example.ui.screens
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -14,10 +12,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -42,7 +38,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -56,13 +51,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.example.R
 import com.example.data.DifficultyLevel
 import com.example.data.Exam
 import com.example.data.Question
@@ -72,23 +65,26 @@ import com.example.data.UiState
 import com.example.ui.components.DifficultyBadge
 import com.example.ui.components.MetallicGoldButton
 import com.example.ui.components.RoyalGoldCard
+import com.example.ui.components.RoyalPageHeader
 import com.example.ui.components.StatusPill
 import com.example.ui.components.TrackBadge
 import com.example.ui.components.WhiteContentCard
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import com.example.ui.theme.DarkGlassCard
+import com.example.ui.theme.DarkGlassElevated
+import com.example.ui.theme.DarkInputBg
+import com.example.ui.theme.DarkPurpleBorder
 import com.example.ui.theme.ErrorCrimson
-import com.example.ui.theme.GoldBorder
 import com.example.ui.theme.GoldHighlight
 import com.example.ui.theme.GoldLight
 import com.example.ui.theme.GoldPrimary
-import com.example.ui.theme.MutedTextOnNavy
-import com.example.ui.theme.NavyInk
+import com.example.ui.theme.LightLavenderBackgroundBrush
 import com.example.ui.theme.OnGold
 import com.example.ui.theme.PureWhite
-import com.example.ui.theme.RoyalBackgroundBrush
-import com.example.ui.theme.RoyalNavyCard
-import com.example.ui.theme.RoyalNavyDeep
+import com.example.ui.theme.PurpleInk
+import com.example.ui.theme.RoyalPurpleDeep
 import com.example.ui.theme.SlateMuted
-import com.example.ui.theme.SoftTextOnNavy
 
 @Composable
 fun AdminScreen(
@@ -97,6 +93,8 @@ fun AdminScreen(
     questionsState: UiState<List<Question>>,
     isBusy: Boolean,
     onSeedCurriculum: () -> Unit,
+    onSyncFullCurriculum: () -> Unit = {},
+    onOpenOwnerAiRoom: () -> Unit = {},
     onCreateSubject: (String, StudyTrack, String, String) -> Unit,
     onToggleSubject: (Subject) -> Unit,
     onDeleteSubject: (String) -> Unit,
@@ -116,156 +114,229 @@ fun AdminScreen(
     var showAddExam by remember { mutableStateOf(false) }
     var showAddQuestion by remember { mutableStateOf(false) }
 
-    LazyColumn(
+    Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(RoyalBackgroundBrush),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 28.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+            .background(LightLavenderBackgroundBrush),
     ) {
-        // Royal Navy Admin Header with Golden Crown icon matching reference
-        item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Column {
-                    Text(
-                        text = "لوحة الإدارة",
-                        style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
-                        color = GoldHighlight,
-                    )
-                    Text(
-                        text = "إدارة المواد والاختبارات وبنك الأسئلة",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MutedTextOnNavy,
-                    )
-                }
+        RoyalPageHeader(
+            title = "لوحة الإدارة",
+            subtitle = "إدارة المواد والاختبارات وبنك الأسئلة",
+            trailing = {
                 Box(
                     modifier = Modifier
-                        .size(48.dp)
+                        .size(46.dp)
                         .clip(RoundedCornerShape(14.dp))
-                        .background(RoyalNavyCard)
-                        .border(1.2.dp, GoldPrimary, RoundedCornerShape(14.dp)),
+                        .background(RoyalPurpleDeep)
+                        .border(1.4.dp, GoldPrimary, RoundedCornerShape(14.dp)),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.WorkspacePremium,
                         contentDescription = null,
                         tint = GoldHighlight,
-                        modifier = Modifier.size(28.dp),
+                        modifier = Modifier.size(26.dp),
                     )
                 }
-            }
-        }
+            },
+        )
 
-        // 2×2 Dark Navy Gold-Bordered Admin Action/Metric Grid matching reference
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            // Exclusive Owner Smart AI Room Banner (owner/admin only)
+            item {
+                RoyalGoldCard(
+                    onClick = onOpenOwnerAiRoom,
+                    shape = RoundedCornerShape(22.dp),
+                    borderWidth = 1.6.dp,
+                    contentPadding = PaddingValues(16.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("admin_open_owner_ai_room_button"),
                 ) {
-                    AdminGridTile(
-                        icon = Icons.Rounded.MenuBook,
-                        title = "إدارة المواد",
-                        count = "${subjects.size}",
-                        selected = section == 0,
-                        onClick = { section = 0 },
-                        modifier = Modifier.weight(1f),
-                    )
-                    AdminGridTile(
-                        icon = Icons.Rounded.Assignment,
-                        title = "إدارة الاختبارات",
-                        count = "${exams.size}",
-                        selected = section == 1,
-                        onClick = { section = 1 },
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    AdminGridTile(
-                        icon = Icons.Rounded.Quiz,
-                        title = "بنك الأسئلة",
-                        count = "${questions.size}",
-                        selected = section == 2,
-                        onClick = { section = 2 },
-                        modifier = Modifier.weight(1f),
-                    )
-                    AdminGridTile(
-                        icon = Icons.Rounded.AutoAwesome,
-                        title = "تهيئة المنهج",
-                        count = if (isBusy) "..." else "أساسي",
-                        selected = false,
-                        onClick = { if (!isBusy) onSeedCurriculum() },
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("admin_seed_button"),
-                    )
-                }
-            }
-        }
-
-        // Metallic Gold Primary Action CTA matching reference button
-        item {
-            val addLabel = when (section) {
-                0 -> "إضافة مادة دراسية"
-                1 -> "إضافة اختبار جديد"
-                else -> "إضافة سؤال جديد"
-            }
-            MetallicGoldButton(
-                text = addLabel,
-                icon = Icons.Rounded.Add,
-                enabled = !isBusy && (section == 0 || subjects.isNotEmpty()),
-                onClick = {
-                    when (section) {
-                        0 -> showAddSubject = true
-                        1 -> if (subjects.isNotEmpty()) showAddExam = true
-                        else -> if (subjects.isNotEmpty()) showAddQuestion = true
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(50.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(GoldPrimary.copy(alpha = 0.2f))
+                                .border(1.2.dp, GoldHighlight, RoundedCornerShape(14.dp)),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.AutoAwesome,
+                                contentDescription = "غرفة المالك الذكية AI",
+                                tint = GoldHighlight,
+                                modifier = Modifier.size(28.dp),
+                            )
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "غرفة المالك الذكية AI",
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                color = GoldHighlight,
+                            )
+                            Text(
+                                text = "توليد الأسئلة من PDF + مساعد تطوير التطبيق + سجل الاستيراد",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = PureWhite.copy(alpha = 0.9f),
+                            )
+                        }
                     }
-                },
-                modifier = Modifier.fillMaxWidth(),
-                testTag = "admin_add_button",
-            )
-        }
+                }
+            }
 
-        when (section) {
-            0 -> items(subjects, key = { it.id }) { s ->
-                AdminListCard(
-                    title = s.nameAr,
-                    subtitle = "أيقونة: ${s.iconKey}",
-                    trackCode = s.track,
-                    published = s.published,
-                    difficultyCode = null,
-                    onTogglePublish = { onToggleSubject(s) },
-                    onDelete = { onDeleteSubject(s.id) },
+            // Full Official Syrian Curriculum Sync (ZERO fake questions)
+            item {
+                WhiteContentCard(
+                    onClick = { if (!isBusy) onSyncFullCurriculum() },
+                    shape = RoundedCornerShape(18.dp),
+                    glowingPurpleBorder = true,
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("admin_sync_full_curriculum_button"),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.MenuBook,
+                            contentDescription = null,
+                            tint = GoldHighlight,
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "مزامنة كامل المنهاج السوري (مواد ووحدات دون أسئلة وهمية)",
+                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                color = PurpleInk,
+                            )
+                            Text(
+                                text = "يضيف جميع المواد والوحدات والدروس الناقصة للتاسع والعلمي والأدبي دون المساس بأي بيانات موجودة.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = SlateMuted,
+                            )
+                        }
+                    }
+                }
+            }
+
+            // 2×2 Royal Purple & Gold Admin Grid
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        AdminGridTile(
+                            icon = Icons.Rounded.MenuBook,
+                            title = "إدارة المواد",
+                            count = "${subjects.size}",
+                            selected = section == 0,
+                            onClick = { section = 0 },
+                            modifier = Modifier.weight(1f),
+                        )
+                        AdminGridTile(
+                            icon = Icons.Rounded.Assignment,
+                            title = "إدارة الاختبارات",
+                            count = "${exams.size}",
+                            selected = section == 1,
+                            onClick = { section = 1 },
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        AdminGridTile(
+                            icon = Icons.Rounded.Quiz,
+                            title = "بنك الأسئلة",
+                            count = "${questions.size}",
+                            selected = section == 2,
+                            onClick = { section = 2 },
+                            modifier = Modifier.weight(1f),
+                        )
+                        AdminGridTile(
+                            icon = Icons.Rounded.AutoAwesome,
+                            title = "تهيئة المنهج",
+                            count = if (isBusy) "..." else "أساسي",
+                            selected = false,
+                            onClick = { if (!isBusy) onSeedCurriculum() },
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("admin_seed_button"),
+                        )
+                    }
+                }
+            }
+
+            // Metallic Gold Primary Action CTA
+            item {
+                val addLabel = when (section) {
+                    0 -> "إضافة مادة دراسية"
+                    1 -> "إضافة اختبار جديد"
+                    else -> "إضافة سؤال جديد"
+                }
+                MetallicGoldButton(
+                    text = addLabel,
+                    icon = Icons.Rounded.Add,
+                    enabled = !isBusy && (section == 0 || subjects.isNotEmpty()),
+                    onClick = {
+                        when (section) {
+                            0 -> showAddSubject = true
+                            1 -> if (subjects.isNotEmpty()) showAddExam = true
+                            else -> if (subjects.isNotEmpty()) showAddQuestion = true
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    testTag = "admin_add_button",
                 )
             }
-            1 -> items(exams, key = { it.id }) { e ->
-                AdminListCard(
-                    title = e.title,
-                    subtitle = "${e.subjectName} • ${e.durationMinutes} د • ${e.yearLabel}",
-                    trackCode = e.track,
-                    published = e.published,
-                    difficultyCode = e.difficulty,
-                    onTogglePublish = { onToggleExam(e) },
-                    onDelete = { onDeleteExam(e) },
-                )
-            }
-            else -> items(questions, key = { it.id }) { q ->
-                AdminListCard(
-                    title = q.text,
-                    subtitle = "${q.subjectName} • ${q.topicTag.ifBlank { "عام" }}",
-                    trackCode = q.track,
-                    published = q.published,
-                    difficultyCode = q.difficulty,
-                    onTogglePublish = { onToggleQuestion(q) },
-                    onDelete = { onDeleteQuestion(q.id) },
-                )
+
+            when (section) {
+                0 -> items(subjects, key = { it.id }) { s ->
+                    AdminListCard(
+                        title = s.nameAr,
+                        subtitle = "أيقونة: ${s.iconKey}",
+                        trackCode = s.track,
+                        published = s.published,
+                        difficultyCode = null,
+                        onTogglePublish = { onToggleSubject(s) },
+                        onDelete = { onDeleteSubject(s.id) },
+                    )
+                }
+                1 -> items(exams, key = { it.id }) { e ->
+                    AdminListCard(
+                        title = e.title,
+                        subtitle = "${e.subjectName} • ${e.durationMinutes} د • ${e.yearLabel}",
+                        trackCode = e.track,
+                        published = e.published,
+                        difficultyCode = e.difficulty,
+                        onTogglePublish = { onToggleExam(e) },
+                        onDelete = { onDeleteExam(e) },
+                    )
+                }
+                else -> items(questions, key = { it.id }) { q ->
+                    AdminListCard(
+                        title = q.text,
+                        subtitle = "${q.subjectName} • ${q.topicTag.ifBlank { "عام" }}",
+                        trackCode = q.track,
+                        published = q.published,
+                        difficultyCode = q.difficulty,
+                        onTogglePublish = { onToggleQuestion(q) },
+                        onDelete = { onDeleteQuestion(q.id) },
+                    )
+                }
             }
         }
     }
@@ -316,7 +387,7 @@ private fun AdminGridTile(
     RoyalGoldCard(
         onClick = onClick,
         shape = RoundedCornerShape(20.dp),
-        borderWidth = if (selected) 1.8.dp else 1.dp,
+        borderWidth = if (selected) 2.2.dp else 1.dp,
         contentPadding = PaddingValues(vertical = 16.dp, horizontal = 12.dp),
         modifier = modifier,
     ) {
@@ -360,6 +431,7 @@ private fun AdminListCard(
 ) {
     WhiteContentCard(
         shape = RoundedCornerShape(18.dp),
+        glowingPurpleBorder = false,
         contentPadding = PaddingValues(14.dp),
         modifier = Modifier.fillMaxWidth(),
     ) {
@@ -371,7 +443,7 @@ private fun AdminListCard(
                 Text(
                     text = title,
                     style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                    color = NavyInk,
+                    color = PurpleInk,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -395,7 +467,7 @@ private fun AdminListCard(
                 Icon(
                     imageVector = if (published) Icons.Outlined.Visibility else Icons.Outlined.VisibilityOff,
                     contentDescription = if (published) "إخفاء" else "نشر",
-                    tint = RoyalNavyDeep,
+                    tint = GoldHighlight,
                 )
             }
             IconButton(onClick = onDelete) {
@@ -410,6 +482,27 @@ private fun AdminListCard(
 }
 
 @Composable
+private fun adminDarkFieldColors() = OutlinedTextFieldDefaults.colors(
+    focusedContainerColor = DarkInputBg,
+    unfocusedContainerColor = DarkInputBg,
+    focusedBorderColor = GoldLight,
+    unfocusedBorderColor = DarkPurpleBorder,
+    focusedLabelColor = GoldHighlight,
+    unfocusedLabelColor = SlateMuted,
+    focusedTextColor = PureWhite,
+    unfocusedTextColor = PureWhite,
+    cursorColor = GoldHighlight,
+)
+
+@Composable
+private fun adminDarkChipColors() = FilterChipDefaults.filterChipColors(
+    containerColor = DarkGlassElevated,
+    labelColor = PureWhite,
+    selectedContainerColor = GoldPrimary,
+    selectedLabelColor = OnGold,
+)
+
+@Composable
 private fun AddSubjectDialog(
     onDismiss: () -> Unit,
     onSave: (String, StudyTrack, String, String) -> Unit,
@@ -421,10 +514,10 @@ private fun AddSubjectDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = RoyalNavyCard,
-        titleContentColor = GoldHighlight,
-        textContentColor = SoftTextOnNavy,
-        title = { Text("إضافة مادة دراسية") },
+        containerColor = DarkGlassCard,
+        titleContentColor = PureWhite,
+        textContentColor = SlateMuted,
+        title = { Text("إضافة مادة دراسية", fontWeight = FontWeight.Bold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(
@@ -432,6 +525,7 @@ private fun AddSubjectDialog(
                     onValueChange = { name = it },
                     label = { Text("اسم المادة (مثال: الجغرافيا)") },
                     singleLine = true,
+                    colors = adminDarkFieldColors(),
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Row(
@@ -443,6 +537,7 @@ private fun AddSubjectDialog(
                             selected = track == t,
                             onClick = { track = t },
                             label = { Text(t.shortLabelAr) },
+                            colors = adminDarkChipColors(),
                             modifier = Modifier.height(48.dp),
                         )
                     }
@@ -456,6 +551,7 @@ private fun AddSubjectDialog(
                             selected = iconKey == key,
                             onClick = { iconKey = key },
                             label = { Text(label) },
+                            colors = adminDarkChipColors(),
                             modifier = Modifier.height(48.dp),
                         )
                     }
@@ -464,13 +560,13 @@ private fun AddSubjectDialog(
         },
         confirmButton = {
             Button(
-                onClick = { if (name.isNotBlank()) onSave(name.trim(), track, iconKey, "#0A204A") },
+                onClick = { if (name.isNotBlank()) onSave(name.trim(), track, iconKey, "#470091") },
                 enabled = name.isNotBlank(),
                 colors = ButtonDefaults.buttonColors(containerColor = GoldPrimary, contentColor = OnGold),
             ) { Text("حفظ", fontWeight = FontWeight.Bold) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("إلغاء", color = GoldLight) }
+            TextButton(onClick = onDismiss) { Text("إلغاء", color = GoldHighlight, fontWeight = FontWeight.Bold) }
         },
     )
 }
@@ -490,10 +586,10 @@ private fun AddExamDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = RoyalNavyCard,
-        titleContentColor = GoldHighlight,
-        textContentColor = SoftTextOnNavy,
-        title = { Text("إضافة اختبار مؤقت") },
+        containerColor = DarkGlassCard,
+        titleContentColor = PureWhite,
+        textContentColor = SlateMuted,
+        title = { Text("إضافة اختبار مؤقت", fontWeight = FontWeight.Bold) },
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
@@ -504,12 +600,14 @@ private fun AddExamDialog(
                     onValueChange = { title = it },
                     label = { Text("عنوان الاختبار") },
                     singleLine = true,
+                    colors = adminDarkFieldColors(),
                     modifier = Modifier.fillMaxWidth(),
                 )
                 OutlinedTextField(
                     value = desc,
                     onValueChange = { desc = it },
                     label = { Text("وصف مختصر") },
+                    colors = adminDarkFieldColors(),
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Row(
@@ -521,6 +619,7 @@ private fun AddExamDialog(
                             selected = selectedSubject.id == s.id,
                             onClick = { selectedSubject = s },
                             label = { Text("${s.nameAr} (${StudyTrack.fromCode(s.track).shortLabelAr})") },
+                            colors = adminDarkChipColors(),
                             modifier = Modifier.height(48.dp),
                         )
                     }
@@ -532,6 +631,7 @@ private fun AddExamDialog(
                         label = { Text("المدة (د)") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         singleLine = true,
+                        colors = adminDarkFieldColors(),
                         modifier = Modifier.weight(1f),
                     )
                     OutlinedTextField(
@@ -539,6 +639,7 @@ private fun AddExamDialog(
                         onValueChange = { yearLabel = it },
                         label = { Text("الدورة") },
                         singleLine = true,
+                        colors = adminDarkFieldColors(),
                         modifier = Modifier.weight(1f),
                     )
                 }
@@ -548,6 +649,7 @@ private fun AddExamDialog(
                             selected = difficulty == d,
                             onClick = { difficulty = d },
                             label = { Text(d.labelAr) },
+                            colors = adminDarkChipColors(),
                             modifier = Modifier.height(48.dp),
                         )
                     }
@@ -565,7 +667,7 @@ private fun AddExamDialog(
             ) { Text("إنشاء", fontWeight = FontWeight.Bold) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("إلغاء", color = GoldLight) }
+            TextButton(onClick = onDismiss) { Text("إلغاء", color = GoldHighlight, fontWeight = FontWeight.Bold) }
         },
     )
 }
@@ -594,10 +696,10 @@ private fun AddQuestionDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = RoyalNavyCard,
-        titleContentColor = GoldHighlight,
-        textContentColor = SoftTextOnNavy,
-        title = { Text("إضافة سؤال جديد") },
+        containerColor = DarkGlassCard,
+        titleContentColor = PureWhite,
+        textContentColor = SlateMuted,
+        title = { Text("إضافة سؤال جديد", fontWeight = FontWeight.Bold) },
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
@@ -615,6 +717,7 @@ private fun AddQuestionDialog(
                                 selectedExamId = ""
                             },
                             label = { Text("${s.nameAr} (${StudyTrack.fromCode(s.track).shortLabelAr})") },
+                            colors = adminDarkChipColors(),
                             modifier = Modifier.height(48.dp),
                         )
                     }
@@ -628,6 +731,7 @@ private fun AddQuestionDialog(
                             selected = selectedExamId.isEmpty(),
                             onClick = { selectedExamId = "" },
                             label = { Text("بنك عام") },
+                            colors = adminDarkChipColors(),
                             modifier = Modifier.height(48.dp),
                         )
                         subjectExams.forEach { ex ->
@@ -635,6 +739,7 @@ private fun AddQuestionDialog(
                                 selected = selectedExamId == ex.id,
                                 onClick = { selectedExamId = ex.id },
                                 label = { Text(ex.title.take(18)) },
+                                colors = adminDarkChipColors(),
                                 modifier = Modifier.height(48.dp),
                             )
                         }
@@ -644,19 +749,21 @@ private fun AddQuestionDialog(
                     value = text,
                     onValueChange = { text = it },
                     label = { Text("نص السؤال") },
+                    colors = adminDarkFieldColors(),
                     modifier = Modifier.fillMaxWidth(),
                 )
-                OutlinedTextField(value = opt0, onValueChange = { opt0 = it }, label = { Text("الخيار 1") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(value = opt1, onValueChange = { opt1 = it }, label = { Text("الخيار 2") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(value = opt2, onValueChange = { opt2 = it }, label = { Text("الخيار 3") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(value = opt3, onValueChange = { opt3 = it }, label = { Text("الخيار 4") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                Text("اختر رقم الإجابة الصحيحة:", style = MaterialTheme.typography.labelMedium)
+                OutlinedTextField(value = opt0, onValueChange = { opt0 = it }, label = { Text("الخيار 1") }, singleLine = true, colors = adminDarkFieldColors(), modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = opt1, onValueChange = { opt1 = it }, label = { Text("الخيار 2") }, singleLine = true, colors = adminDarkFieldColors(), modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = opt2, onValueChange = { opt2 = it }, label = { Text("الخيار 3") }, singleLine = true, colors = adminDarkFieldColors(), modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = opt3, onValueChange = { opt3 = it }, label = { Text("الخيار 4") }, singleLine = true, colors = adminDarkFieldColors(), modifier = Modifier.fillMaxWidth())
+                Text("اختر رقم الإجابة الصحيحة:", style = MaterialTheme.typography.labelMedium, color = PureWhite)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     validOptions.indices.forEach { idx ->
                         FilterChip(
                             selected = correctIdx == idx,
                             onClick = { correctIdx = idx },
                             label = { Text("${idx + 1}") },
+                            colors = adminDarkChipColors(),
                             modifier = Modifier.height(48.dp),
                         )
                     }
@@ -665,6 +772,7 @@ private fun AddQuestionDialog(
                     value = explanation,
                     onValueChange = { explanation = it },
                     label = { Text("الشرح والتفسير") },
+                    colors = adminDarkFieldColors(),
                     modifier = Modifier.fillMaxWidth(),
                 )
                 OutlinedTextField(
@@ -672,6 +780,7 @@ private fun AddQuestionDialog(
                     onValueChange = { topicTag = it },
                     label = { Text("الوحدة / الموضوع") },
                     singleLine = true,
+                    colors = adminDarkFieldColors(),
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -680,6 +789,7 @@ private fun AddQuestionDialog(
                             selected = difficulty == d,
                             onClick = { difficulty = d },
                             label = { Text(d.labelAr) },
+                            colors = adminDarkChipColors(),
                             modifier = Modifier.height(48.dp),
                         )
                     }
@@ -705,7 +815,7 @@ private fun AddQuestionDialog(
             ) { Text("حفظ السؤال", fontWeight = FontWeight.Bold) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("إلغاء", color = GoldLight) }
+            TextButton(onClick = onDismiss) { Text("إلغاء", color = GoldHighlight, fontWeight = FontWeight.Bold) }
         },
     )
 }

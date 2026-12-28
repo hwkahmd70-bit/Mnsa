@@ -133,9 +133,50 @@ service cloud.firestore {
         data.explanation is string && data.explanation.size() <= 1000 &&
         isValidDifficulty(data.difficulty) &&
         data.topicTag is string && data.topicTag.size() <= 80 &&
+        (!('unitId' in data) || (data.unitId is string && data.unitId.size() <= 128)) &&
+        (!('unitTitle' in data) || (data.unitTitle is string && data.unitTitle.size() <= 120)) &&
+        (!('lessonId' in data) || (data.lessonId is string && data.lessonId.size() <= 128)) &&
+        (!('lessonTitle' in data) || (data.lessonTitle is string && data.lessonTitle.size() <= 120)) &&
+        (!('questionType' in data) || (data.questionType is string && data.questionType in ['mcq', 'true_false', 'explain', 'define', 'fill_blank', 'compare', 'comprehension', 'problem', 'diagram_table', 'interpret', 'list_items', 'synthesis'])) &&
+        (!('modelAnswer' in data) || (data.modelAnswer is string && data.modelAnswer.size() <= 1000)) &&
+        (!('pageNumber' in data) || (data.pageNumber is int && data.pageNumber >= 0 && data.pageNumber <= 5000)) &&
+        (!('sourcePdfName' in data) || (data.sourcePdfName is string && data.sourcePdfName.size() <= 140)) &&
         data.published is bool &&
         isValidTimestamp(data.createdAt) &&
         isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidUnit(data) {
+      return data.subjectId is string && isValidId(data.subjectId) &&
+        data.subjectName is string && data.subjectName.size() >= 1 && data.subjectName.size() <= 80 &&
+        isValidTrack(data.track) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 140 &&
+        data.orderIndex is int && data.orderIndex >= 0 && data.orderIndex <= 1000 &&
+        data.published is bool &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidLesson(data) {
+      return data.unitId is string && isValidId(data.unitId) &&
+        data.unitTitle is string && data.unitTitle.size() >= 1 && data.unitTitle.size() <= 140 &&
+        data.subjectId is string && isValidId(data.subjectId) &&
+        data.subjectName is string && data.subjectName.size() >= 1 && data.subjectName.size() <= 80 &&
+        isValidTrack(data.track) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 140 &&
+        data.orderIndex is int && data.orderIndex >= 0 && data.orderIndex <= 1000 &&
+        data.published is bool &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidStudentAiMessage(data) {
+      return data.role is string && data.role in ['user', 'model'] &&
+        data.content is string && data.content.size() >= 1 && data.content.size() <= 4000 &&
+        isValidTrack(data.track) &&
+        (!('subjectName' in data) || (data.subjectName is string && data.subjectName.size() <= 80)) &&
+        data.assistantMode == 'student_tutor' &&
+        isValidTimestamp(data.createdAt);
     }
 
     // --- Admin Registry (read own only; server-managed) ---
@@ -229,6 +270,23 @@ service cloud.firestore {
         allow update: if false;
         allow delete: if isSignedIn() && isValidId(userId) && isValidId(questionId) && (isOwner(userId) || isAdmin());
       }
+
+      // --- Student AI Tutor Messages (Strictly Isolated per User) ---
+      match /student_ai_messages/{msgId} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(msgId) && isOwner(userId);
+        allow list: if isSignedIn() && isOwner(userId);
+
+        allow create: if isSignedIn() &&
+          isValidId(userId) &&
+          isValidId(msgId) &&
+          isOwner(userId) &&
+          incoming().keys().hasAll(['role', 'content', 'track', 'assistantMode', 'createdAt']) &&
+          incoming().keys().hasOnly(['role', 'content', 'track', 'subjectName', 'assistantMode', 'createdAt']) &&
+          isValidStudentAiMessage(incoming());
+
+        allow update: if false;
+        allow delete: if isSignedIn() && isValidId(userId) && isValidId(msgId) && isOwner(userId);
+      }
     }
 
     // --- Curriculum Subjects (Published readable by signed-in; CRUD by Admin) ---
@@ -312,6 +370,8 @@ service cloud.firestore {
         incoming().keys().hasOnly([
           'track', 'subjectId', 'subjectName', 'examId', 'text', 'options',
           'correctIndex', 'explanation', 'difficulty', 'topicTag',
+          'unitId', 'unitTitle', 'lessonId', 'lessonTitle',
+          'questionType', 'modelAnswer', 'pageNumber', 'sourcePdfName',
           'published', 'createdAt', 'updatedAt'
         ]) &&
         isValidQuestion(incoming());
@@ -324,10 +384,71 @@ service cloud.firestore {
         incoming().diff(existing()).affectedKeys().hasOnly([
           'track', 'subjectId', 'subjectName', 'examId', 'text', 'options',
           'correctIndex', 'explanation', 'difficulty', 'topicTag',
+          'unitId', 'unitTitle', 'lessonId', 'lessonTitle',
+          'questionType', 'modelAnswer', 'pageNumber', 'sourcePdfName',
           'published', 'updatedAt'
         ]);
 
       allow delete: if isSignedIn() && isValidId(questionId) && isAdmin();
+    }
+
+    // --- Curriculum Units & Lessons (Published readable by signed-in; CRUD by Admin) ---
+    match /units/{unitId} {
+      allow get: if isSignedIn() && isValidId(unitId) && (existing().published == true || isAdmin());
+      allow list: if isSignedIn() && (existing().published == true || isAdmin());
+      allow create: if isSignedIn() && isValidId(unitId) && isAdmin() && isValidUnit(incoming());
+      allow update: if isSignedIn() && isValidId(unitId) && isAdmin() && isValidUnit(incoming()) &&
+        incoming().createdAt == existing().createdAt;
+      allow delete: if isSignedIn() && isValidId(unitId) && isAdmin();
+    }
+
+    match /lessons/{lessonId} {
+      allow get: if isSignedIn() && isValidId(lessonId) && (existing().published == true || isAdmin());
+      allow list: if isSignedIn() && (existing().published == true || isAdmin());
+      allow create: if isSignedIn() && isValidId(lessonId) && isAdmin() && isValidLesson(incoming());
+      allow update: if isSignedIn() && isValidId(lessonId) && isAdmin() && isValidLesson(incoming()) &&
+        incoming().createdAt == existing().createdAt;
+      allow delete: if isSignedIn() && isValidId(lessonId) && isAdmin();
+    }
+
+    // --- Owner-Only AI PDF Import Jobs (ZERO student access) ---
+    match /pdf_imports/{jobId} {
+      allow read, write: if isSignedIn() && isValidId(jobId) && isAdmin();
+    }
+
+    // --- Owner-Only AI Question Drafts (ZERO student access until approved & published to /questions) ---
+    match /ai_drafts/{draftId} {
+      allow read, write: if isSignedIn() && isValidId(draftId) && isAdmin();
+    }
+
+    // --- Global App Settings (Readable by signed-in users; Writable only by Admin) ---
+    match /app_settings/{docId} {
+      allow get: if isSignedIn() && isValidId(docId);
+      allow list: if isSignedIn() && isAdmin();
+      allow create, update: if isSignedIn() &&
+        isAdmin() &&
+        isValidId(docId) &&
+        incoming().keys().hasAll(['showCorrectAnswersAfterExam', 'updatedAt']) &&
+        incoming().keys().hasOnly(['showCorrectAnswersAfterExam', 'updatedAt']) &&
+        incoming().showCorrectAnswersAfterExam is bool &&
+        isValidTimestamp(incoming().updatedAt);
+      allow delete: if false;
+    }
+
+    // --- Immutable Admin Activity Logs (Owner/Admin only) ---
+    match /admin_logs/{logId} {
+      allow get, list: if isSignedIn() && isAdmin();
+      allow create: if isSignedIn() &&
+        isAdmin() &&
+        isValidId(logId) &&
+        incoming().keys().hasAll(['action', 'target', 'details', 'actorUid', 'createdAt']) &&
+        incoming().keys().hasOnly(['action', 'target', 'details', 'actorUid', 'createdAt']) &&
+        incoming().action is string && incoming().action.size() >= 1 && incoming().action.size() <= 80 &&
+        incoming().target is string && incoming().target.size() <= 140 &&
+        incoming().details is string && incoming().details.size() <= 400 &&
+        incoming().actorUid == request.auth.uid &&
+        isValidTimestamp(incoming().createdAt);
+      allow update, delete: if false;
     }
   }
 }

@@ -19,6 +19,7 @@ import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential.Companion.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.FirebaseAuthException
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.GoogleAuthProvider
 import kotlinx.coroutines.CancellationException
@@ -34,6 +35,31 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 private const val AUTH_TAG = "Auth"
 private const val AUTO_SIGN_IN_TIMEOUT_MS = 4500L
+
+object GoogleAuthDiagnostics {
+    fun missingWebClientIdMessage(): String =
+        "إعدادات تسجيل الدخول عبر Google غير مكتملة: القيمة default_web_client_id مفقودة من ملف app/google-services.json " +
+            "(يجب استبدال الملف التجريبي بالملف الأصلي من Firebase Console وتفعيل موفّر Google وإضافة بصمتي SHA-1 وSHA-256)."
+
+    fun describeFirebaseAuthError(errorCode: String?, rawMessage: String?): String {
+        val code = errorCode.orEmpty().uppercase()
+        val msg = rawMessage.orEmpty()
+        return when (code) {
+            "ERROR_OPERATION_NOT_ALLOWED" ->
+                "موفّر تسجيل الدخول عبر Google غير مفعّل في Firebase Console (Authentication → Sign-in method → Google)."
+            "ERROR_INVALID_CREDENTIAL", "ERROR_INVALID_ID_TOKEN" ->
+                "رمز التحقق من Google غير صالح أو منتهي الصلاحية. تحقق من إعدادات OAuth Client ID وملف google-services.json."
+            "ERROR_USER_DISABLED" ->
+                "تم تعطيل هذا الحساب من قِبل إدارة المنصة."
+            "ERROR_NETWORK_REQUEST_FAILED" ->
+                "تعذر الاتصال بخادم المصادقة. تحقق من اتصال الإنترنت وأعد المحاولة."
+            "ERROR_INTERNAL_ERROR" ->
+                "حدث خطأ داخلي في خدمة المصادقة. تأكد من صحة ملف google-services.json ومفتاح API الحقيقي."
+            else -> msg.takeIf { it.isNotBlank() }?.let { "تعذر إتمام تسجيل الدخول ($code): $it" }
+                ?: "تعذر إتمام تسجيل الدخول عبر Firebase Authentication ($code)."
+        }
+    }
+}
 
 internal tailrec fun Context?.findActivity(): Activity? = when (this) {
     is Activity -> this
@@ -153,7 +179,7 @@ fun onGoogleSignInClicked(
         return
     }
     val clientId = FirebaseBootstrap.safeGetWebClientId(context) ?: run {
-        onAuthError("إعدادات تسجيل الدخول عبر Google غير مكتملة.")
+        onAuthError(GoogleAuthDiagnostics.missingWebClientIdMessage())
         return
     }
     val signInOption = GetSignInWithGoogleOption.Builder(serverClientId = clientId).build()
@@ -165,10 +191,14 @@ fun onGoogleSignInClicked(
             val cred = credentialManager.getCredential(activity, request).credential
             if (cred is CustomCredential && cred.type == TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
                 val token = GoogleIdTokenCredential.createFrom(cred.data).idToken
-                auth.signInWithCredential(
+                val result = auth.signInWithCredential(
                     GoogleAuthProvider.getCredential(token, null)
                 ).await()
-                onAuthSuccess()
+                if (result.user != null || auth.currentUser != null) {
+                    onAuthSuccess()
+                } else {
+                    onAuthError("تم اختيار حساب Google لكن تعذر إنشاء جلسة Firebase. حاول مجدداً أو تحقق من تفعيل موفّر Google في Firebase Authentication.")
+                }
             } else {
                 onAuthError("نوع بيانات الاعتماد غير متوقع.")
             }
@@ -187,13 +217,30 @@ fun onGoogleSignInClicked(
             Log.e(AUTH_TAG, "Google Sign-In credential error [${e.javaClass.simpleName}]: type=${e.type}", e)
             val detail = e.errorMessage?.toString()?.takeIf { it.isNotBlank() }
                 ?: e.message?.takeIf { it.isNotBlank() }
-            onAuthError(detail ?: "تعذر تسجيل الدخول عبر Google. حاول مجدداً.")
+                ?: ""
+            val lower = detail.lowercase()
+            val message = when {
+                "developer_error" in lower || "28444" in lower || "sha-1" in lower || "reauth" in lower ->
+                    "تعذر إتمام تسجيل الدخول بسبب عدم تطابق بصمة SHA-1/SHA-256 أو ملف google-services.json في إعدادات Firebase. ($detail)"
+                detail.isNotBlank() -> detail
+                else -> "تعذر تسجيل الدخول عبر Google. حاول مجدداً."
+            }
+            onAuthError(message)
+        } catch (e: FirebaseAuthException) {
+            Log.e(AUTH_TAG, "FirebaseAuthException during Google Sign-In: code=${e.errorCode}", e)
+            onAuthError(GoogleAuthDiagnostics.describeFirebaseAuthError(e.errorCode, e.localizedMessage ?: e.message))
         } catch (e: Exception) {
             Log.e(AUTH_TAG, "Google Sign-In failed [${e.javaClass.simpleName}]", e)
-            onAuthError(
-                e.localizedMessage?.takeIf { it.isNotBlank() }
-                    ?: "فشل تسجيل الدخول (${e.javaClass.simpleName}). يرجى المحاولة مجدداً."
-            )
+            val detail = e.localizedMessage ?: e.message
+            val lower = detail.orEmpty().lowercase()
+            val message = when {
+                "network" in lower -> "تعذر الاتصال بالإنترنت. تحقق من الشبكة ثم أعد المحاولة."
+                "api_key" in lower || "api key not valid" in lower ->
+                    "مفتاح API في ملف google-services.json غير صالح أو تجريبي. استبدله بالملف الأصلي من Firebase Console."
+                !detail.isNullOrBlank() -> detail
+                else -> "فشل تسجيل الدخول (${e.javaClass.simpleName}). يرجى المحاولة مجدداً."
+            }
+            onAuthError(message)
         }
     }
 }
